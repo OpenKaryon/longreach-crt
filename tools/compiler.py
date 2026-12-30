@@ -54,3 +54,13 @@ def digest(path):
 def symbols(out, flag, members):
     lines = invoke(out, "llvm-nm", "-g", flag, "-j", *members).splitlines()
     return {entry for entry in lines if entry and not entry.endswith(":")}
+
+
+def installed_cflags(record):
+    """Use the copied kit headers regardless of the recorded source root."""
+    flags = list(record["cflags"])
+    includes = [i for i, flag in enumerate(flags) if flag.startswith("-I")]
+    if len(includes) != 1:
+        raise ValueError("expected exactly one recorded project include directory")
+    flags[includes[0]] = "-Iinclude"
+    return flags

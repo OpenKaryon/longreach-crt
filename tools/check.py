@@ -8,7 +8,7 @@ import shutil
 import tempfile
 
 from abi import ConsumerProfile
-from compiler import ROOT, digest, invoke
+from compiler import ROOT, digest, invoke, installed_cflags
 from config import targets
 from inspect_coff import inspect
 
@@ -21,7 +21,7 @@ def build(output, name, spec):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "client"
         shutil.copytree(kit, work)
-        flags = ["-Iinclude" if f == "-I" + str(ROOT / "include") else f for f in metadata["cflags"]]
+        flags = installed_cflags(metadata)
         (work / "test-system.def").write_text("LIBRARY msvcrt.dll\nEXPORTS\n exit\n puts\n tmpfile\n native_close EXPORTAS fclose\n")
         invoke(work, "llvm-dlltool", "-m", spec["dlltool"], "-k", "-d", "test-system.def", "-l", "test-system.lib")
         invoke(work, "clang", *flags, ROOT / "tests/positive.c", "-o", "positive.obj")
