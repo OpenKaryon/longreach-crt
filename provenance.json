@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "license": "MIT",
+  "incorporated_files": [
+    {
+      "project": "Longreach Qt",
+      "project_url": "https://github.com/OpenKaryon/longreach-qt",
+      "revision": "6c198ba8a062c15d1f89052654d9d98813c1325e",
+      "original_path": "scripts/audit/git_hooks.py",
+      "source_url": "https://github.com/OpenKaryon/longreach-qt/blob/6c198ba8a062c15d1f89052654d9d98813c1325e/scripts/audit/git_hooks.py",
+      "upstream_sha256": "dafdfb41000f11b44087de549e8e5e891d4cdb828f535d2a623a62fd9c39018d",
+      "local_path": "scripts/audit/git_hooks.py",
+      "copyright": "Copyright (C) 2026 OpenKaryon",
+      "spdx": "MIT",
+      "notice_path": "scripts/audit/LICENSE.MIT",
+      "dependency_review": "Host-only Python tool. git_hooks.py invokes stop_words.py; stop_words.py imports host_paths.py. All other imports use the Python standard library. The tools invoke the installed Git. No part enters a target CRT archive or target executable.",
+      "modifications": "None. Exact bytes from the MIT-licensed source revision."
+    },
+    {
+      "project": "Longreach Qt",
+      "project_url": "https://github.com/OpenKaryon/longreach-qt",
+      "revision": "6c198ba8a062c15d1f89052654d9d98813c1325e",
+      "original_path": "scripts/audit/stop_words.py",
+      "source_url": "https://github.com/OpenKaryon/longreach-qt/blob/6c198ba8a062c15d1f89052654d9d98813c1325e/scripts/audit/stop_words.py",
+      "upstream_sha256": "e02b90b57123ac84701d3da0c7b4e1f794ffe49638136a1482c2f4a5cd440775",
+      "local_path": "scripts/audit/stop_words.py",
+      "copyright": "Copyright (C) 2026 OpenKaryon",
+      "spdx": "MIT",
+      "notice_path": "scripts/audit/LICENSE.MIT",
+      "dependency_review": "Host-only Python tool. git_hooks.py invokes stop_words.py; stop_words.py imports host_paths.py. All other imports use the Python standard library. The tools invoke the installed Git. No part enters a target CRT archive or target executable.",
+      "modifications": "None. Exact bytes from the MIT-licensed source revision."
+    },
+    {
+      "project": "Longreach Qt",
+      "project_url": "https://github.com/OpenKaryon/longreach-qt",
+      "revision": "6c198ba8a062c15d1f89052654d9d98813c1325e",
+      "original_path": "scripts/audit/host_paths.py",
+      "source_url": "https://github.com/OpenKaryon/longreach-qt/blob/6c198ba8a062c15d1f89052654d9d98813c1325e/scripts/audit/host_paths.py",
+      "upstream_sha256": "26666126275092299887a8930aeb32b0f1e60db1ba9feb52b292a5480fb087b5",
+      "local_path": "scripts/audit/host_paths.py",
+      "copyright": "Copyright (C) 2026 OpenKaryon",
+      "spdx": "MIT",
+      "notice_path": "scripts/audit/LICENSE.MIT",
+      "dependency_review": "Host-only Python tool. git_hooks.py invokes stop_words.py; stop_words.py imports host_paths.py. All other imports use the Python standard library. The tools invoke the installed Git. No part enters a target CRT archive or target executable.",
+      "modifications": "None. Exact bytes from the MIT-licensed source revision."
+    }
+  ]
+}
