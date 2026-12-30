@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: MIT
+#include "stream_private.h"
+
+__declspec(dllimport) int __cdecl lr_os_fseek(void *, long, int);
+__declspec(dllimport) long __cdecl lr_os_ftell(void *);
+__declspec(dllimport) int __cdecl _fileno(void *);
+__declspec(dllimport) long long __cdecl _lseeki64(int, long long, int);
+__declspec(dllimport) int *__cdecl _errno(void);
+
+static long long tell_locked(lr_stream *s, void *file)
+{
+    if (s->position >= 0)
+        return s->position;
+    int fd = _fileno(file);
+    long long physical = fd < 0 ? -1 : _lseeki64(fd, 0, 1);
+    if (physical < 0)
+        return -1;
+    if (physical > 2147483647LL) {
+        /* No reliable way to recover a buffered 64-bit position that
+           originated outside this adapter. Never return the low word. */
+        *_errno() = 34;
+        return -1;
+    }
+    return lr_os_ftell(file);
+}
+
+int lr_seek_binary_locked(lr_stream *s, void *file, long long offset, int origin)
+{
+    if ((unsigned)origin > 2) {
+        *_errno() = 22;
+        return -1;
+    }
+    if (origin == 1) {
+        long long previous = tell_locked(s, file);
+        if (previous < 0)
+            return -1;
+        if (__builtin_add_overflow(previous, offset, &offset)) {
+            *_errno() = 34;
+            return -1;
+        }
+        origin = 0;
+    }
+    if (!origin && offset < 0) {
+        *_errno() = 22;
+        return -1;
+    }
+    int fd = _fileno(file);
+    /* Synchronize the native buffer at an absolute, representable
+       position. A relative native fseek may discard high offset bits. */
+    if (fd < 0 || lr_os_fseek(file, 0, 0))
+        return -1;
+    s->read_end = -1;
+    s->position = _lseeki64(fd, offset, origin);
+    return s->position < 0 ? -1 : 0;
+}
+
+int __cdecl lr_fseeki64(lr_stream *s, long long offset, int origin)
+{
+    if (lr_lock_file(s))
+        return -1;
+    int status;
+    if (!s->file) {
+        status = _lseeki64(s->fd, offset, origin) < 0 ? -1 : 0;
+    } else if (s->position == LR_NATIVE_POSITION) {
+        /* Only the system FILE understands text offsets, append writes
+           and movement performed through a second image. */
+        if (offset < -2147483648LL || offset > 2147483647LL) {
+            *_errno() = 34;
+            status = -1;
+        } else {
+            status = lr_os_fseek(s->file, (long)offset, origin);
+        }
+    } else {
+        status = lr_seek_binary_locked(s, s->file, offset, origin);
+    }
+    lr_unlock_file(s);
+    return status;
+}
+
+long long __cdecl lr_ftelli64(lr_stream *s)
+{
+    if (lr_lock_file(s))
+        return -1;
+    long long value = s->file ? tell_locked(s, s->file) : _lseeki64(s->fd, 0, 1);
+    lr_unlock_file(s);
+    return value;
+}
