@@ -1,0 +1,24 @@
+{
+  "xp-x86": {
+    "gnu": "i686-w64-windows-gnu",
+    "msvc": "i686-pc-windows-msvc",
+    "machine": "0x14c",
+    "bits": 32,
+    "dlltool": "i386",
+    "subsystem": "5.01",
+    "winver": "0x0501",
+    "cpu": "i686",
+    "time_bits": 32
+  },
+  "win7-x64": {
+    "gnu": "x86_64-w64-windows-gnu",
+    "msvc": "x86_64-pc-windows-msvc",
+    "machine": "0x8664",
+    "bits": 64,
+    "dlltool": "i386:x86-64",
+    "subsystem": "6.01",
+    "winver": "0x0601",
+    "cpu": "x86-64",
+    "time_bits": 64
+  }
+}
