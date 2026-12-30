@@ -14,7 +14,7 @@ sys.dont_write_bytecode = True
 import config as h5_kit
 from compiler import BIN, ROOT, ARCHIVE, cflags, invoke, unique_imports
 from compiler import digest, symbols
-from inspect_coff import check_members, frame_symbol, inspect
+from inspect_coff import check_members, frame_symbol, inspect, require_function_unwind
 from abi import ConsumerProfile
 
 # Explicit membership prevents future full H5 additions entering the Qt kit.
@@ -56,8 +56,6 @@ def compile_static(work, spec, profile, flags):
             extra = ["-fdata-sections"] if library != ARCHIVE or stem == "gnu_files" else []
             if stem == "consumer_zone":
                 extra.append("-DLR_CONSUMER_ZONE")
-            if stem == "buffer" and spec["bits"] == 64:
-                extra.append("-ffunction-sections")
             invoke(work, "clang", *flags, *extra, ROOT / source, "-o", obj)
             members[obj] = dict(source=source, source_sha256=digest(ROOT / source),
                                 extra_flags=extra, sha256=digest(work / obj))
@@ -152,6 +150,7 @@ def link(kit, proof, spec, profile, data):
         if set(imported) != {"msvcrt.dll", "kernel32.dll"} or not NATIVE <= set(imported["msvcrt.dll"]):
             raise ValueError(("native owners", imported))
         inspect(invoke, work, spec, "compact.dll", imported)
+        require_function_unwind(invoke, work, spec, "compact.dll", "compact.map", {"memmove_s"})
         for file in ("compact.map", "compact.dll", "compact.dll.txt"):
             shutil.copyfile(work / file, proof / file)
         (proof / "imports.json").write_text(json.dumps(imported, sort_keys=True, indent=2) + "\n")

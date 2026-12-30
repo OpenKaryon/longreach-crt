@@ -67,3 +67,16 @@ def frame_symbol(bits, abi):
     if abi == "msvc":
         return "__chkstk"
     return "__alloca" if bits == 32 else "___chkstk_ms"
+
+
+def require_function_unwind(invoke, out, spec, program, map_file, functions):
+    """Require entries for selected non-leaf functions, including split members."""
+    if spec["bits"] != 64:
+        return
+    listing = (out / map_file).read_text()
+    unwind = invoke(out, "llvm-readobj", "--unwind", program)
+    starts = {int(value, 16) for value in re.findall(UNWIND_START, unwind)}
+    for function in functions:
+        addresses = re.findall(r"^\s*\w+:\w+\s+" + re.escape(function) + r"\s+([0-9a-fA-F]+)\s", listing, re.M)
+        if len(addresses) != 1 or int(addresses[0], 16) not in starts:
+            raise ValueError((program, "missing non-leaf unwind coverage", function, addresses))
