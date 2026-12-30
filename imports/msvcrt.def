@@ -1,0 +1,117 @@
+LIBRARY msvcrt.dll
+EXPORTS
+    _beginthreadex
+    _endthreadex
+    lr_os_beginthreadex EXPORTAS _beginthreadex
+    lr_os_endthreadex EXPORTAS _endthreadex
+    __doserrno
+    _close
+    _errno
+    _sys_nerr DATA
+    _fdopen
+    lr_os_fdopen EXPORTAS _fdopen
+    _fileno
+    _get_osfhandle
+    _getpid
+    _hypot
+    hypot EXPORTAS _hypot
+    _isatty
+    isatty EXPORTAS _isatty
+    _locking
+    _lseek
+    _lseeki64
+    _open_osfhandle
+    lr_os_popen EXPORTAS _popen
+    lr_os_pclose EXPORTAS _pclose
+    _read
+    _setmode
+    lr_os_wchdir EXPORTAS _wchdir
+    lr_os_wfopen EXPORTAS _wfopen
+    lr_os_wfreopen EXPORTAS _wfreopen
+    _wgetenv
+    _wputenv
+    _write
+    _exit
+    exit
+    lr_os_exit EXPORTAS exit
+    fclose
+    fflush
+    fread
+    free
+    fseek
+    fwrite
+    malloc
+    realloc
+    memcpy
+    memmove
+    memset
+    strncpy
+    strerror
+    system
+    tmpnam
+    printf
+    puts
+    abort
+    acos
+    asin
+    atan
+    bsearch
+    clock
+    cosh
+    frexp
+    log10
+    longjmp
+    qsort
+    raise
+    rand
+    signal
+    srand
+    sinh
+    tan
+    tanh
+    _strdup
+    _strrev
+    calloc
+    memchr
+    memcmp
+    strcat
+    strchr
+    strcmp
+    strcpy
+    strcspn
+    strlen
+    strncmp
+    strpbrk
+    strrchr
+    strspn
+    strstr
+    strtok
+    wcschr
+    wcscmp
+    wcscpy
+    wcslen
+    wcsncmp
+    wcsncpy
+    wcsrchr
+    wcsstr
+    strdup EXPORTAS _strdup
+    lr_os_ftell EXPORTAS ftell
+    lr_os_fclose EXPORTAS fclose
+    lr_os_fflush EXPORTAS fflush
+    lr_os_fread EXPORTAS fread
+    lr_os_fseek EXPORTAS fseek
+    lr_os_fwrite EXPORTAS fwrite
+    lr_os_fgetc EXPORTAS fgetc
+    lr_os_fputc EXPORTAS fputc
+    lr_os_ungetc EXPORTAS ungetc
+    lr_os_fgetwc EXPORTAS fgetwc
+    lr_os_fputwc EXPORTAS fputwc
+    lr_os_ungetwc EXPORTAS ungetwc
+    lr_os_feof EXPORTAS feof
+    lr_os_ferror EXPORTAS ferror
+    lr_os_clearerr EXPORTAS clearerr
+    lr_os_setvbuf EXPORTAS setvbuf
+
+    lr_os_fgetpos EXPORTAS fgetpos
+    lr_os_fsetpos EXPORTAS fsetpos
+    lr_os_rewind EXPORTAS rewind
