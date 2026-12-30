@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: MIT
+#ifndef LONGREACH_STREAM_PRIVATE_H
+#define LONGREACH_STREAM_PRIVATE_H
+#include <longreach/stream.h>
+
+enum { LR_IOFBF = 0, LR_IONBF = 4, LR_BUFSIZ = 512 };
+__declspec(dllimport) int __cdecl lr_os_setvbuf(void *, char *, int, lr_size_t);
+
+/* A borrowed FILE starts with unknown position (-1) and may opt into
+   binary accounting on a large seek. Native-only views keep their
+   provider even when the client uses a 64-bit seek spelling. */
+enum { LR_NATIVE_POSITION = -2 };
+
+struct lr_stream {
+    void *file;
+    void *mutex;
+    int fd;
+    int owned;
+    /* Known on fresh binary disk attachment or after a binary seek.
+       Route all subsequent cursor changes through this stream. */
+    long long position;
+    /* Resume point on input flush, before any unconsumed pushback. */
+    long long read_end;
+    struct lr_stream *next;
+};
+/* A short read has drained the buffer. Do not seek on its next flush,
+   since a successful seek would also clear the native EOF indicator. */
+static inline void lr_stream_advance(lr_stream *s, long long delta, int buffered_input)
+{
+    if (s->position < 0)
+        return;
+    long long previous = s->position;
+    if (__builtin_add_overflow(previous, delta, &s->position) || s->position < 0)
+        s->position = -1;
+    if (!buffered_input || s->position < 0) {
+        s->read_end = -1;
+        return;
+    }
+    if (s->read_end < previous)
+        s->read_end = previous;
+    if (s->read_end < s->position)
+        s->read_end = s->position;
+}
+
+extern lr_stream *lr_standard_channels[3];
+lr_stream *lr_stream_reserve(void);
+void lr_stream_commit(lr_stream *, void *file);
+unsigned lr_stream_detach_file(void *file);
+int lr_seek_binary_locked(lr_stream *, void *, long long, int);
+#endif
