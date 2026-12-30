@@ -16,9 +16,9 @@ these libraries.json digests, for Linux LLVM 21.1.8 at /project:
 
 | Target | Project objects | libraries.json SHA-256 |
 | --- | ---: | --- |
-| win7-x64-mingw13 | 57 | `5d5c370dea63e939a4a047047cda30db81a6056ab508542fc930512793c6bcaa` |
-| xp-x64 | 56 | `e86d18b8e8486f77d7736609b3437f685dcc374ffb292155d90de26337670a33` |
-| xp-x86 | 58 | `ef474c246f09e0c5c3e7b60e18bfc9d7ae401bafbecb58bf82c8e3dd518a1bc1` |
+| win7-x64-mingw13 | 57 | `4d833b1674e2870075f3ac9b346537d4fef41dd7ce838c77184e0d103febf7d4` |
+| xp-x64 | 56 | `ee0655590bda50c8ca43f59932fdeee9c7076c8dc1140da62786f9a1b123aec5` |
+| xp-x86 | 58 | `bcd2fca328e019ea16900198ed15fb373e070fafded67d1d3757e1bae2849268` |
 
 All three optional wcsnlen libraries remain byte-identical to the initial
 publication. The current build checks actual archive members, forbidden
@@ -34,6 +34,14 @@ numeric/monetary code pages, cache lifetime and TLS record cleanup. The added wi
 C/Russian/Japanese profiles, WEOF and high code units against the existing
 classification functions. Both GNU argument types are unsigned 16-bit
 on the three real MinGW5/13 sysroots.
+The native lconv adapter now reads the native numeric code page rather
+than the LR region subset. German/1252 and mixed German/Japanese views
+pass the same narrow/scalar/wide preservation checks; the explicit LR
+German snapshot still returns NULL/EINVAL. Relative to the prior wide
+adapter candidate, both XP kits retain every installed byte except their
+manifests, whose import-source digest changed. On Win7 only the consumer
+and kernel import libraries changed. The new IsValidCodePage import is
+available below all supported OS floors. No explicit locale engine grew.
 Native UTF-8 selection was rejected by the host system CRT and is not
 qualified by this result. The old failed-seek control returned exit 4 on
 all three ABIs; the corrected tests returned zero. Old wide-line control

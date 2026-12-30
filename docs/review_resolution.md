@@ -36,8 +36,12 @@ The MinGW13 localeconv view copies all ten narrow values and eight scalars,
 and converts eight wide values with native LC_NUMERIC/LC_MONETARY code
 pages. Its cache uses native allocation and existing calendar TLS, and
 expires at the next localeconv, detach or shutdown. Calendar/time buffers
-remain separate. Tests cover Russian/1251, mixed English/1252 and
-Japanese/932, an unsupported native German snapshot and cleanup. They do
+remain separate. Its code-page selection is independent of the LR region
+subset: it strictly reads the native numeric suffix (C uses GetACP),
+checks IsValidCodePage, and rejects unrecognized forms explicitly. Tests
+cover C, Russian/1251, German/1252, mixed English/1252 and Japanese/932,
+mixed German/1252 and Japanese/932, a still-unsupported LR German snapshot,
+and cleanup. This adds no explicit German locale implementation. They do
 not establish support for all native locale names.
 
 ## Reference contracts and retained scope
@@ -50,6 +54,10 @@ describes the Microsoft interface; short %c input above is explicitly
 recorded as observed system behavior, not inferred ISO conformance.
 [GetFileType](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfiletype)
 distinguishes an unknown type from a native query error through GetLastError.
+The [native setlocale query contract](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/setlocale-wsetlocale?view=msvc-170)
+provides the current category selection. [IsValidCodePage](https://learn.microsoft.com/en-us/windows/win32/api/winnls/nf-winnls-isvalidcodepage)
+checks whether the selected page is installed; its documented minimum is
+Windows 2000, below all three target floors.
 These references are contracts, not incorporated implementations.
 
 The layer still contains no allocator, printf engine, command pipe or

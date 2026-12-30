@@ -3,7 +3,7 @@
    the system's implicit locale or its formatting implementation. */
 #include <longreach/lconv.h>
 #include "calendar_private.h"
-#include "locale_private.h"
+#include <longreach/locale.h>
 #include "import_private.h"
 
 struct native_lconv {
@@ -26,13 +26,41 @@ __declspec(dllimport) void __cdecl free(void *);
 __declspec(dllimport) int __stdcall MultiByteToWideChar(unsigned, unsigned long,
     const char *, int, lr_wchar_t *, int);
 
+__declspec(dllimport) unsigned __stdcall GetACP(void);
+__declspec(dllimport) int __stdcall IsValidCodePage(unsigned);
+
 static int codepage(int category, unsigned *out)
 {
-    unsigned key;
     const char *name = lr_os_setlocale(category, 0);
-    if (!name || !lr_parse_locale(category, name, &key))
+    if (!name)
         return 0;
-    *out = lr_region_at(key, category)->cp;
+    unsigned page;
+    if (name[0] == 'C' && !name[1]) {
+        /* Native C lconv values are ASCII; use the installed system ACP. */
+        page = GetACP();
+    } else {
+        /* Consume only the canonical native category result. No language
+           lookup, requested-name parsing or regional fallback is needed. */
+        const char *suffix = 0;
+        unsigned length = 0;
+        while (length < 256 && name[length]) {
+            if (name[length] == '.')
+                suffix = name + length + 1;
+            ++length;
+        }
+        if (length == 256 || !suffix || suffix == name + 1 || !*suffix)
+            return 0;
+        page = 0;
+        for (const char *p = suffix; *p; ++p) {
+            unsigned digit = (unsigned char)*p - (unsigned)'0';
+            if (digit > 9 || __builtin_mul_overflow(page, 10U, &page) ||
+                __builtin_add_overflow(page, digit, &page))
+                return 0;
+        }
+    }
+    if (!page || !IsValidCodePage(page))
+        return 0;
+    *out = page;
     return 1;
 }
 

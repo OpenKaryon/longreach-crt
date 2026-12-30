@@ -67,6 +67,7 @@
   "FindNextFileW": 8,
   "FindClose": 4,
   "GetACP": 0,
+  "IsValidCodePage": 4,
   "GetUserDefaultLCID": 0,
   "Sleep": 4,
   "CreateEventW": 16,

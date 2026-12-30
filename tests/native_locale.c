@@ -138,10 +138,9 @@ static int native_names(void)
     if (unsupported) { _free_locale(unsupported); return 31; }
     if (*_errno() != 22)
         return 32;
-#ifdef LR_P3_LCONV
-    if (localeconv() || *_errno() != 22)
+    if (view("German_Germany.1252", 1252, "German_Germany.1252", 1252) ||
+        view("German_Germany.1252", 1252, "Japanese_Japan.932", 932))
         return 33;
-#endif
     const char *utf8 = native_setlocale(LR_LC_ALL, "Russian_Russia.65001");
     if (!utf8) {
         puts("Native UTF-8 locale unsupported by this host CRT");
@@ -161,7 +160,9 @@ static int native_names(void)
 __declspec(noreturn) void __cdecl native_locale_entry(void)
 {
     int current = snapshot();
-    int converted = view("Russian_Russia.1251", 1251, "Russian_Russia.1251", 1251);
+    int converted = view("C", 0, "C", 0);
+    if (!converted)
+        converted = view("Russian_Russia.1251", 1251, "Russian_Russia.1251", 1251);
     if (!converted)
         converted = view("English_United States.1252", 1252, "Japanese_Japan.932", 932);
     int names = native_names();

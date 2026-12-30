@@ -17,14 +17,14 @@
         "include/longreach/stream.h": "27b7d357ef4b00d0f4f32db45b384b17af51ea6c6987af95b406182ddc9eca17",
         "include/longreach/types.h": "b7044cb38fe286ed5ee9d993d10a691b25a139b29a6eb8112e54c77c63dcd72e",
         "lib/longreach-compat-iat.lib": "42728efe4e21b345f8f8cccd57642d8568964e478d4dd809bd90d5be98e97b5a",
-        "lib/longreach-consumer.lib": "c0a651c92fbdb94c0d7bf917f3be593c67b03f57ae3fe14514145f494e8dd67a",
+        "lib/longreach-consumer.lib": "ec1b1c4c97623fc0cfd574e2c4110a13bdf05b6ead3a03842960f165590f5329",
         "lib/longreach-locale-iat.lib": "74c713cfec605149774b72cf552ef32043f5c91d9f370ad115a4a338c93a4303",
         "lib/longreach-stdio-iat.lib": "da2e45a1416a48270f79e8a662127d5ec77e1f59933b91926ff117df20c9ccb9",
-        "lib/os-kernel32.lib": "c63ad648653add4883095ec6d6d798d40f4eaa5aa4c0ade7f6209893faea0d49",
+        "lib/os-kernel32.lib": "a72a5a0d508c6efcfd2b9558ccf4937afaecb2895262ceb894422663c712f886",
         "lib/os-msvcrt.lib": "151fa84c58cdb0c2743684a08e292566737c1ade7ea36009d63e1afb3a81ed16",
         "link.rsp": "3f62ac800d6d5dd2371f091daedf1af407a0a7d7eaa82402397182780e4a38fe"
       },
-      "manifest_sha256": "5d5c370dea63e939a4a047047cda30db81a6056ab508542fc930512793c6bcaa",
+      "manifest_sha256": "4d833b1674e2870075f3ac9b346537d4fef41dd7ce838c77184e0d103febf7d4",
       "members": 57,
       "wcsnlen_sha256": "f8f7c114169a40a26b14bd7366f8da5a2dcef1e20583bcab1d51e9c440c63074"
     },
@@ -51,7 +51,7 @@
         "lib/os-msvcrt.lib": "840371dbfd1855d1ec11b18fefcde34f76d45fdb58a9c7e64a51f95c6b4b503b",
         "link.rsp": "3f62ac800d6d5dd2371f091daedf1af407a0a7d7eaa82402397182780e4a38fe"
       },
-      "manifest_sha256": "e86d18b8e8486f77d7736609b3437f685dcc374ffb292155d90de26337670a33",
+      "manifest_sha256": "ee0655590bda50c8ca43f59932fdeee9c7076c8dc1140da62786f9a1b123aec5",
       "members": 56,
       "wcsnlen_sha256": "4c5dd8688fa281e1c78d8aad8127c0a21520fb71cce347832d11d0a8b2e54a9b"
     },
@@ -78,7 +78,7 @@
         "lib/os-msvcrt.lib": "725dc9e9e96e5144b1331be60b29efe87ac2fcd42de3fb271b3d88c0ce7b3d52",
         "link.rsp": "3f62ac800d6d5dd2371f091daedf1af407a0a7d7eaa82402397182780e4a38fe"
       },
-      "manifest_sha256": "ef474c246f09e0c5c3e7b60e18bfc9d7ae401bafbecb58bf82c8e3dd518a1bc1",
+      "manifest_sha256": "bcd2fca328e019ea16900198ed15fb373e070fafded67d1d3757e1bae2849268",
       "members": 58,
       "wcsnlen_sha256": "b7c0549a9fcfb4c121b0f0ce7c9d1ef8f93f075fb2d906b33728746d2aee3630"
     }

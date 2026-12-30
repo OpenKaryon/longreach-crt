@@ -74,7 +74,14 @@ still selects LR ambient state. A native snapshot requires a nonnull handle.
 XP localeconv stays native. MinGW 13 AMD64 uses a 152-byte ABI view of the
 native 88-byte prefix. The adapter preserves all ten narrow strings and
 eight scalar bytes, and converts eight wide counterparts using the native
-numeric and monetary code pages respectively. The view and its copied
+numeric and monetary code pages respectively. The adapter obtains these
+from the canonical native category result: C uses the installed ACP;
+other names require a numeric suffix and an installed WinAPI code page.
+It does not use LR's explicit region subset. Native German/1252 therefore
+works here even though its LR explicit snapshot remains unsupported.
+Unknown native name forms or unsupported conversion code pages fail
+explicitly; they never select a regional default or C fallback.
+The view and its copied
 strings are owned by the current thread until its next localeconv call,
 detach or shutdown. It uses system allocation and the existing calendar
 TLS record without changing borrowed tm and time-string storage. Conversion
