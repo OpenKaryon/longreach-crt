@@ -1,5 +1,51 @@
 # Candidate verification
 
+## Native boundary correction
+
+The implementation candidate is ad9ba71e8f5556a4c330128625ba9ebcc5d214bf.
+It corrects FILE mode selection, native locale ownership, binary wide
+units and AMD64 unwind coverage. Package names, link order, ABI tags and
+58/56/57 project object counts are retained. The corrected libraries are
+intentionally different from the initial publication; old host or Qt
+runs do not qualify them.
+
+tests/reference.json records the corrected installed files, including
+these libraries.json digests, for Linux LLVM 21.1.8 at /project:
+
+| Target | Project objects | libraries.json SHA-256 |
+| --- | ---: | --- |
+| win7-x64-mingw13 | 57 | `cd2c8eb60e284fdb9fb4abbe6e067b2ed3c35ed6f1e26684acae47481b5df816` |
+| xp-x64 | 56 | `1099fdb55957ce780a4e320c9168f5f464459ffe1af8ed4d75ac3c254b10029e` |
+| xp-x86 | 58 | `ed093d432ebd615e2cb79e67cc781c31f2192b3dbeedb0e3fd90b49bff525c5c` |
+
+All three optional wcsnlen libraries remain byte-identical to the initial
+publication. The current build checks actual archive members, forbidden
+static definitions, native providers, target PE floors and memmove_s
+unwind entries on both AMD64 targets. Twelve C/C++ direct/imported calls
+compiled from the installed locale headers passed the ABI checks.
+
+Seven functional EXEs per target passed on Windows 11: positive, wcsnlen,
+stdio_lines, seek_failure, native_locale, file_modes and binary_large.
+The 21/21 result includes sparse positions above 2 and 4 GiB, native
+append/text behavior, a pipe retaining native I/O after ESPIPE, mixed
+numeric/monetary code pages, cache lifetime and TLS record cleanup.
+Native UTF-8 selection was rejected by the host system CRT and is not
+qualified by this result. The old failed-seek control returned exit 4 on
+all three ABIs; the corrected tests returned zero. Old wide-line control
+tests failed independently on both reading and writing 0xffff.
+
+These are host functional results, not XP or Windows 7 certification.
+Longreach Qt owns its libc++ native locale/filebuf bridge, consumer maps,
+clean SDK builds and target OS qualification. Its existing application
+runs refer to the earlier libraries. See [review dispositions](review_resolution.md)
+for outstanding evidence and explicit limitations. Runtime artifacts,
+maps and host logs are excluded from Git.
+
+## Initial publication baseline
+
+This section records d3a9e2680a14419a1ffe98fed6f9fc71cb6fe690, before
+the boundary fixes. Its hashes and six host checks are historical.
+
 The independent public build reproduced the accepted compact packages
 using Linux x86-64 LLVM 21.1.8 with the source at /project. All 63 installed
 files matched, including the three libraries.json manifests and 18 core

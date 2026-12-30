@@ -1,7 +1,7 @@
 # Reproducing accepted packages
 
-The source and compiler flags of the accepted compact libraries are kept
-unchanged. tests/reference.json records every accepted installed file and
+The accepted compact libraries include the native-boundary corrections
+recorded in docs/verification.md. tests/reference.json records every accepted installed file and
 the three package manifest digests. Source and include paths are recorded
 in the manifests. For an exact comparison use Linux x86-64 with LLVM
 21.1.8 and source mounted at /project. Set LLVM_BIN=/opt/llvm-21/bin when
@@ -39,15 +39,28 @@ describes the independent build and differs from the earlier supplement.
 
     python3 -B tools/check.py /output
 
-This links two small EXEs per target using only installed headers and
-archives. The main probe checks system allocation pairs, locale numeric
-input, UTC calendar fields, detach and a FILE shared with native formatted
-output. The second probe checks direct and imported bounded wide length.
-Only the separate test import library supplies exit, puts, tmpfile and a
-native close alias. Neither it nor the test stack helper enters a kit.
-On a compatible Windows host run positive.exe and wcsnlen.exe from each
-/output/positive/TARGET directory. Each must print its success line and
-return zero. Hashes of the EXEs and maps are recorded beside them.
+This links seven small EXEs per target using only installed headers and
+archives. The checks cover system allocation pairs, locale input, calendar
+and TLS cleanup, binary wide lines, failed seeks, native locale snapshots,
+the 152-byte lconv adapter, native append/text/pipe behavior and sparse
+binary positions above 2 and 4 GiB. Separate test import libraries and the
+test stack helper never enter an installed kit. C and C++ compile-only
+probes check all four retained _l collate declarations and _sscanf_l.
+
+The linker output is checked for its target PE version, actual DLLs and
+import names, AMD64 entrypoint unwind records and ABI tags. The package
+proof additionally requires unwind for the non-leaf memmove_s function.
+Hashes, imports, maps and PE/unwind records accompany the functional EXEs.
+
+On a compatible Windows host run every EXE from /output/positive/TARGET.
+Each must print its success line and return zero. file_modes.exe creates
+lr-file-modes.dat with CREATE_NEW, and binary_large.exe creates
+lr-binary-large.dat with CREATE_NEW and requires sparse-file support.
+Run from a writable empty directory without either name; existing files
+are never replaced. Large-file cases allocate sparse logical positions,
+not several GiB of content. Native UTF-8 locale rejection is reported as
+unsupported rather than passed coverage. An unsupported native name must
+not silently select an LR C locale.
 
 The GitHub source workflow is manual. No workflow runs merely from adding
 this file. Security test suites are reserved for separately authorized

@@ -1,0 +1,81 @@
+# Review dispositions for the compact layer
+
+Scope: public d3a9e2680a14419a1ffe98fed6f9fc71cb6fe690, independently
+reviewed with gpt-6.3-astra at high effort. This record distinguishes
+corrected defects from intentionally retained compatibility and missing
+consumer evidence. A second independent review is not yet complete.
+
+| Finding | Disposition | Evidence and remaining limit |
+| --- | --- | --- |
+| Append/text position counter | Corrected | Borrowed FILE defaults to native. Explicit binary non-append opt-in is required before I/O. Native append, CRLF and cookies pass host probes. |
+| Native and LR locale mismatch | Corrected boundary, consumer work remains | Native setlocale/_wsetlocale on every profile; native localeconv on XP; native-backed 88-to-152 adapter on MinGW13. _get_current_locale snapshots supported native categories. _configthreadlocale controls LR state only. The libc++ host must serialize scoped native changes. |
+| Unsupported public locale declarations | Removed | Target consumer audit found no references to the six declarations. Four required _l collate functions remain. Installed C/C++ direct and imported calls compile on all three ABIs. This does not remove system C APIs. |
+| Binary 0xffff stops wide lines | Corrected | String operations distinguish a successful complete unit from an input/output failure. Independent old read/write controls fail; corrected line probes pass. Single-unit WEOF ambiguity is unchanged. |
+| Failed SEEK_END loses position | Corrected for known tracked binary position | Restore the previous logical byte position after failed descriptor movement and retain errno. Old control fails on all three ABIs; fixed next-read checks pass. No promise to preserve every private CRT EOF/pushback flag after an unsuccessful native seek. |
+| Short input to %2c | Retained compatibility, ISO difference recorded | System msvcrt.dll on the Windows 11 host returns one assignment for A with %2c, leaves the second destination byte unchanged and writes no terminator. The LR scanner has the same observed short-input rule. This is not a claim of ISO C conformance or proof for every target CRT revision. libc++ numeric %p is unaffected. |
+| Time boundary observations | No implementation change | The narrower _mkgmtime32 maximum and zero/negative difftime rejection match the selected documented Microsoft contracts below. They are intentionally different from the full positive gmtime32 input range. |
+| Relocated installed-header check | Corrected | Installed include root is selected from the recorded flag rather than the current checkout path. The unit test covers a foreign recorded root and rejects missing/ambiguous include roots. |
+| Missing individual AMD64 unwind proof | Confirmed and corrected | Both old AMD64 proof DLLs lacked memmove_s coverage. Remove the special split-function flag and require that function's exact map address in the runtime table. Every functional EXE also receives PE/import/entrypoint unwind checks. |
+
+The FILE opt-in helper returns -1/ESPIPE for a non-disk device, preserving
+the native view so a caller can keep using a pipe. NULL uses EINVAL;
+invalid descriptors/handles use EBADF; allocation and other native failures
+remain ENOMEM/EIO or the descriptor error. No private FILE fields are read.
+The caller guarantees exclusive binary non-append mode and no prior I/O.
+Native text, append and mixed-format streams above the signed 32-bit
+position range remain unsupported. No fopen or formatting engine is added.
+
+Native snapshots support the existing C, English, Russian and Japanese
+profiles, including their UTF-8 forms only when the system CRT accepts
+them. Other names fail explicitly with NULL/EINVAL. NULL in an LR _l call
+still selects LR ambient state; it is not a native snapshot. All native
+locale queries require the host's external serialization. A libc++ mutex
+does not isolate arbitrary C callers or separately linked images.
+
+The MinGW13 localeconv view copies all ten narrow values and eight scalars,
+and converts eight wide values with native LC_NUMERIC/LC_MONETARY code
+pages. Its cache uses native allocation and existing calendar TLS, and
+expires at the next localeconv, detach or shutdown. Calendar/time buffers
+remain separate. Tests cover Russian/1251, mixed English/1252 and
+Japanese/932, an unsupported native German snapshot and cleanup. They do
+not establish support for all native locale names.
+
+## Reference contracts and retained scope
+
+The documented [_mkgmtime32 range](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/mkgmtime-mkgmtime32-mkgmtime64?view=msvc-170)
+ends on January 18, 2038 at 23:59:59 UTC (2147471999). The documented
+[_difftime32/64 validation](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/difftime-difftime32-difftime64?view=msvc-170)
+rejects zero or negative arguments. The [scanf width documentation](https://learn.microsoft.com/en-us/cpp/c-runtime-library/scanf-width-specification?view=msvc-170)
+describes the Microsoft interface; short %c input above is explicitly
+recorded as observed system behavior, not inferred ISO conformance.
+[GetFileType](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfiletype)
+distinguishes an unknown type from a native query error through GetLastError.
+These references are contracts, not incorporated implementations.
+
+The layer still contains no allocator, printf engine, command pipe or
+thread manager. Source/object membership and ABI floors remain explicit.
+No broader standalone CRT or new runtime infrastructure is planned here.
+
+## Stop criterion and remaining qualification
+
+This correction stops after the listed source defects, three compact kits,
+twelve installed-header compilations, exact package digest comparison,
+the two selected AMD64 unwind checks, and 21 ordinary host functional runs.
+A failed check gets one repeat after its identified correction. No new
+feature ideas or additional client profiles enter this correction.
+
+An independent early bridge probe using retained libc++ currently exits
+with an access violation on both AMD64 profiles. The cause is not yet
+localized; new CRT providers are visible in the maps. This is an open
+integration blocker, not a passed qualification or a confirmed CRT cause.
+No replacement public pin or large SDK build is approved by these host
+results. The consumer owns stack/startup and retained-runtime diagnosis.
+
+Consumer evidence remains with Longreach Qt: actual MinGW headers and
+providers, libc++ locale/filebuf bridge, FILE-backed QFile and filesystem
+cases, clean three-profile builds and native XP/Win7 runs. Earlier Qt runs
+are not evidence for the corrected kits. Full DST/TZ matrices, unsupported
+locale expansion, unmanaged native-locale concurrency and an independent
+second review remain explicit follow-up evidence or backlog. Security,
+race, ACL and negative TLS suites are reserved for authorized GitHub runs.
+No SDK/VM or broad consumer requalification was performed by this change.
