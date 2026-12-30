@@ -64,12 +64,23 @@ the two selected AMD64 unwind checks, and 21 ordinary host functional runs.
 A failed check gets one repeat after its identified correction. No new
 feature ideas or additional client profiles enter this correction.
 
-An independent early bridge probe using retained libc++ currently exits
-with an access violation on both AMD64 profiles. The cause is not yet
-localized; new CRT providers are visible in the maps. This is an open
-integration blocker, not a passed qualification or a confirmed CRT cause.
-No replacement public pin or large SDK build is approved by these host
-results. The consumer owns stack/startup and retained-runtime diagnosis.
+An independent early bridge probe using retained libc++ exits with an
+access violation on both AMD64 profiles. The consumer localized the read
+to a MinGW ctype inline macro that treats the four-byte LR locale key as
+a native _locale_t structure. This is an open SDK integration blocker.
+Retained compiled inline bodies must be rebuilt with a consistent bridge;
+disabling header macros cannot repair an existing object archive.
+
+A read-only symbol audit of all three kits confirms direct and IAT
+providers for _isctype_l, _tolower_l, _toupper_l, nine supplied wide
+classification functions, _towlower_l, _towupper_l and _mbtowc_l.
+The twelve named narrow predicates and _iswalnum_l, _iswgraph_l,
+_iswblank_l, _iswctype_l and _isleadbyte_l are not LR providers.
+Disabling macros alone must not send LR handles to native fallbacks.
+The host bridge must route required operations to supported LR functions
+and audit actual headers, objects and final providers. No new CRT API or
+native-layout facade was added for this SDK issue. No replacement public
+pin or large SDK build is qualified by the 21 host checks.
 
 Consumer evidence remains with Longreach Qt: actual MinGW headers and
 providers, libc++ locale/filebuf bridge, FILE-backed QFile and filesystem

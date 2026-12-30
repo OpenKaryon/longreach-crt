@@ -49,6 +49,11 @@ Ordinary strcoll, wcscoll, strxfrm and wcsxfrm remain APIs of the host C
 headers and provider. Locale-aware time formatting with _strftime_l and
 _wcsftime_l is not supplied by this kit. Do not pass an lr_locale_t to a
 foreign provider that expects a different locale object layout.
+Host ctype and related headers can inline native locale field access
+without an external function call. Audit and rebuild those callers with
+the host bridge; symbol selection alone cannot make such code compatible.
+Disabling macros also requires explicit providers for the remaining calls.
+The compact layer does not supply every named narrow ctype predicate.
 
 ## Native and explicit locale state
 
