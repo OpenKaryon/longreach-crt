@@ -6,9 +6,9 @@
 enum { LR_IOFBF = 0, LR_IONBF = 4, LR_BUFSIZ = 512 };
 __declspec(dllimport) int __cdecl lr_os_setvbuf(void *, char *, int, lr_size_t);
 
-/* A borrowed FILE starts with unknown position (-1) and may opt into
-   binary accounting on a large seek. Native-only views keep their
-   provider even when the client uses a 64-bit seek spelling. */
+/* Borrowed FILE objects start in native positioning. Explicit binary
+   registration captures a disk cursor before I/O. Merely spelling a seek
+   with 64 bits never changes an unknown FILE's translation contract. */
 enum { LR_NATIVE_POSITION = -2 };
 
 struct lr_stream {

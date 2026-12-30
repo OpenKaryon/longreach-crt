@@ -115,3 +115,6 @@ EXPORTS
     lr_os_fgetpos EXPORTAS fgetpos
     lr_os_fsetpos EXPORTAS fsetpos
     lr_os_rewind EXPORTAS rewind
+
+    lr_os_setlocale EXPORTAS setlocale
+    lr_os_localeconv EXPORTAS localeconv

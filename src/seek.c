@@ -45,13 +45,23 @@ int lr_seek_binary_locked(lr_stream *s, void *file, long long offset, int origin
         return -1;
     }
     int fd = _fileno(file);
+    long long previous = s->position;
     /* Synchronize the native buffer at an absolute, representable
        position. A relative native fseek may discard high offset bits. */
     if (fd < 0 || lr_os_fseek(file, 0, 0))
         return -1;
     s->read_end = -1;
-    s->position = _lseeki64(fd, offset, origin);
-    return s->position < 0 ? -1 : 0;
+    long long next = _lseeki64(fd, offset, origin);
+    if (next < 0) {
+        /* The native buffer has already been reset. Recover the known
+           logical byte position before returning the original error. */
+        int error = *_errno();
+        s->position = previous >= 0 ? _lseeki64(fd, previous, 0) : -1;
+        *_errno() = error;
+        return -1;
+    }
+    s->position = next;
+    return 0;
 }
 
 int __cdecl lr_fseeki64(lr_stream *s, long long offset, int origin)

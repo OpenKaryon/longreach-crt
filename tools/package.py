@@ -86,6 +86,10 @@ def surface(work, spec, members):
                                     "lr_stdio_shutdown", "lr_locale_shutdown")}
     if not needed <= defined:
         raise ValueError(("missing compact ABI", sorted(needed - defined)))
+    native_only = {prefix + s for s in ("setlocale", "_wsetlocale")}
+    native_only |= {"__imp_" + s for s in list(native_only)}
+    if native_only & defined:
+        raise ValueError(("implicit locale must remain native", sorted(native_only & defined)))
     outside = symbols(work, "--undefined-only", list(members)) - defined
     frame = frame_symbol(spec["bits"], "gnu")
     return sorted(defined), sorted(outside - {frame}), frame if frame in outside else None
@@ -97,8 +101,10 @@ def system(work, spec, refs):
     kernel = json.loads((ROOT / "imports/kernel32.json").read_text(), object_pairs_hook=unique_imports)
     crt = {line.split()[0]: line.strip() for line in (ROOT / "imports/msvcrt.def").read_text().splitlines()[2:]
            if line.strip()}
-    crt.update({name: name for name in NATIVE})
-    needed = set(NATIVE)
+    crt.update({name: name for name in NATIVE | {"setlocale", "_wsetlocale", "localeconv"}})
+    needed = set(NATIVE) | {"setlocale", "_wsetlocale"}
+    if not spec.get("h5_wide"):
+        needed.add("localeconv")
     for symbol in refs:
         name = symbol[6:] if symbol.startswith("__imp_") else symbol
         needed.add(name[1:] if spec["bits"] == 32 else name)

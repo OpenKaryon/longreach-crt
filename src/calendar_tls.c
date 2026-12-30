@@ -11,9 +11,11 @@ unsigned long lr_calendar_slot = LR_NO_SLOT;
 
 static void release_record(unsigned long slot)
 {
-    void *value = TlsGetValue(slot);
-    if (value && TlsSetValue(slot, 0))
+    struct lr_calendar_data *value = TlsGetValue(slot);
+    if (value && TlsSetValue(slot, 0)) {
+        free(value->native_locale_cache);
         free(value);
+    }
 }
 
 static void __cdecl close_calendar(void)
@@ -40,6 +42,7 @@ struct lr_calendar_data *lr_thread_calendar(void)
         value->length_prefix = 0;
         value->unit_prefix = 0;
         value->token_next = 0;
+        value->native_locale_cache = 0;
         if (!TlsSetValue(slot, value)) {
             free(value);
             return 0;
@@ -55,6 +58,13 @@ char **lr_token_cursor(void)
 {
     struct lr_calendar_data *record = lr_thread_calendar();
     return record ? &record->token_next : 0;
+}
+
+/* A separate symbol prevents reuse of an older, smaller TLS record. */
+void **lr_native_locale_storage(void)
+{
+    struct lr_calendar_data *record = lr_thread_calendar();
+    return record ? &record->native_locale_cache : 0;
 }
 
 static void detach(enum lr_phase phase)

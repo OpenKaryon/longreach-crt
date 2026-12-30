@@ -35,7 +35,7 @@ static int lines(void *file)
 static int output_case(void)
 {
     void *file = tmpfile();
-    if (!file || _fseeki64(file, 0, 0))
+    if (!file || lr_stream_use_binary_position(file) || _fseeki64(file, 0, 0))
         return 10;
     int status = fputws(text, file) < 0 || _ftelli64(file) != 14 ? 11 : 0;
     if (!status && _fseeki64(file, 0, 0))
@@ -51,7 +51,8 @@ static int output_case(void)
 static int input_case(void)
 {
     void *file = tmpfile();
-    if (!file || fwrite(text, sizeof(*text), 7, file) != 7 || _fseeki64(file, 0, 0))
+    if (!file || lr_stream_use_binary_position(file) ||
+        fwrite(text, sizeof(*text), 7, file) != 7 || _fseeki64(file, 0, 0))
         return 20;
     int status = lines(file);
     lr_stream_forget(file);

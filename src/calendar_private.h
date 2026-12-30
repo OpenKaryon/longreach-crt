@@ -9,10 +9,12 @@ struct lr_calendar_data {
     lr_wchar_t wide[26];
     int length_prefix, unit_prefix;
     char *token_next; /* Borrowed from the current strtok caller. */
+    void *native_locale_cache; /* Owned single-block localeconv view. */
 };
 
 struct lr_calendar_data *lr_thread_calendar(void);
 char **lr_token_cursor(void);
+void **lr_native_locale_storage(void);
 
 static inline struct lr_tm *lr_borrow_calendar(void)
 {

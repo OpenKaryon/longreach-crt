@@ -20,10 +20,16 @@ fprintf, fwprintf, vfprintf and vfwprintf to system msvcrt.dll. Check
 caller format specifiers, wide arguments and locale behavior separately.
 
 FILE views, stdio wrappers and file locks remain part of the compact kit.
-Before mixing native formatting with adapted I/O on a FILE, call
-lr_stream_use_native_position before the first operation. Native positioning
-has a signed 32-bit limit. Large tracked binary files require exclusive use
-through the adapter. Native formatting does not share the adapter's lock.
+An unknown FILE uses native positioning by default, including text,
+append and files shared with native formatted output. The native helper
+lr_stream_use_native_position explicitly restores that selection before
+I/O. Native positioning has a signed 32-bit limit.
+For an exclusively owned binary non-append disk FILE, call
+lr_stream_use_binary_position before the first operation. This captures the
+disk descriptor offset and enables the 64-bit counter. The caller must know
+the mode it used to open the FILE. No private CRT fields are inspected.
+Keep all subsequent cursor changes in that image's adapted operations.
+Native formatting does not share the adapter's lock.
 Release borrowed views with lr_stream_forget before native close.
 
 Call lr_thread_detach on each participating worker after its last use of
@@ -37,3 +43,34 @@ The input adapter _sscanf_l and lr_vscan remain required by libc++
 num_get for char and wchar_t. They share the project's locale state.
 The optional wcsnlen provider must have a single owner in the final link.
 Audit MinGW formatting separately. Its inclusion is a toolchain choice.
+
+The Longreach locale header declares the compact explicit-locale interface.
+Ordinary strcoll, wcscoll, strxfrm and wcsxfrm remain APIs of the host C
+headers and provider. Locale-aware time formatting with _strftime_l and
+_wcsftime_l is not supplied by this kit. Do not pass an lr_locale_t to a
+foreign provider that expects a different locale object layout.
+
+## Native and explicit locale state
+
+Implicit setlocale and _wsetlocale belong to the system on all profiles.
+The host serializes their scoped use and restores the previous selection.
+All callers and separately linked images must agree on synchronization.
+The LR _configthreadlocale call controls LR ambient state only. It cannot
+isolate native printf, strftime or multibyte operations on another thread.
+The libc++ host bridge must handle native synchronization explicitly.
+
+LR explicit handles remain independent. _get_current_locale snapshots the
+native selection of all five categories into such a handle. The supported
+profiles are C, English/1252, Russian/1251, Japanese/932 and their existing
+UTF-8 variants when native selection accepts them. Unsupported names fail
+with NULL and EINVAL, without a silent C fallback. NULL in an LR _l call
+still selects LR ambient state. A native snapshot requires a nonnull handle.
+
+XP localeconv stays native. MinGW 13 AMD64 uses a 152-byte ABI view of the
+native 88-byte prefix. The adapter preserves all ten narrow strings and
+eight scalar bytes, and converts eight wide counterparts using the native
+numeric and monetary code pages respectively. The view and its copied
+strings are owned by the current thread until its next localeconv call,
+detach or shutdown. It uses system allocation and the existing calendar
+TLS record without changing borrowed tm and time-string storage. Conversion
+or allocation failures are explicit errors. Callers must check the result.

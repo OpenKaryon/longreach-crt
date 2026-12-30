@@ -20,6 +20,11 @@ lr_stream *__cdecl lr_stream_view(void *system_file);
 /* Before first I/O, delegate positioning to the native FILE when
    sharing it across images or changing its translation mode. */
 int __cdecl lr_stream_use_native_position(void *system_file);
+/* Before first I/O, opt in only for an exclusively owned binary,
+   non-append disk FILE. The caller guarantees its translation mode.
+   Failure preserves the current view. ESPIPE means a non-disk device;
+   allocation and other failures retain distinct errno values. */
+int __cdecl lr_stream_use_binary_position(void *file);
 /* Drop a view without closing its FILE. The caller takes back ownership. */
 void __cdecl lr_stream_forget(void *system_file);
 /* With all users stopped, close owned files, descriptors and cached channels.

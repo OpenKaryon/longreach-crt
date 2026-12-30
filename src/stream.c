@@ -4,6 +4,7 @@
 #include <longreach/standard.h>
 
 __declspec(dllimport) void __stdcall Sleep(unsigned long);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void *__stdcall CreateMutexW(void *, int, const lr_wchar_t *);
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *, unsigned long);
 __declspec(dllimport) int __stdcall ReleaseMutex(void *);
@@ -25,17 +26,21 @@ __declspec(dllimport) int *__cdecl _errno(void);
 static lr_stream *adopt(void *file, int fd)
 {
     lr_stream *stream = malloc(sizeof(*stream));
-    if (!stream)
+    if (!stream) {
+        *_errno() = 12;
         return 0;
+    }
     stream->mutex = CreateMutexW(0, 0, 0);
     if (!stream->mutex) {
+        unsigned long error = GetLastError();
         free(stream);
+        *_errno() = error == 8 || error == 14 ? 12 : 5;
         return 0;
     }
     stream->file = file;
     stream->fd = fd;
     stream->owned = fd >= 0;
-    stream->position = -1;
+    stream->position = file ? LR_NATIVE_POSITION : -1;
     stream->read_end = -1;
     stream->next = 0;
     __atomic_store_n(&lr_stdio_cleanup, lr_stdio_shutdown, __ATOMIC_RELEASE);
@@ -148,6 +153,53 @@ int __cdecl lr_stream_use_native_position(void *file)
     stream->position = LR_NATIVE_POSITION;
     stream->read_end = -1;
     return lr_unlock_file(stream);
+}
+
+__declspec(dllimport) int __cdecl _fileno(void *);
+__declspec(dllimport) __INTPTR_TYPE__ __cdecl _get_osfhandle(int);
+__declspec(dllimport) unsigned long __stdcall GetFileType(void *);
+
+int __cdecl lr_stream_use_binary_position(void *file)
+{
+    if (!file) {
+        *_errno() = 22;
+        return -1;
+    }
+    lr_stream *stream = lr_stream_view(file);
+    if (!stream)
+        return -1;
+    if (lr_lock_file(stream)) {
+        *_errno() = 5;
+        return -1;
+    }
+    int status = -1;
+    long long previous = stream->position, read_end = stream->read_end;
+    int fd = _fileno(file);
+    __INTPTR_TYPE__ handle = fd < 0 ? -1 : _get_osfhandle(fd);
+    if (handle != -1 && handle != -2 && handle) {
+        unsigned long type = GetFileType((void *)handle);
+        if (type != 1) {
+            unsigned long error = type ? 0 : GetLastError();
+            /* An inapplicable type differs from a failed native query. */
+            *_errno() = error ? (error == 6 ? 9 : 5) : 29;
+        } else {
+            long long position = _lseeki64(fd, 0, 1);
+            if (position >= 0) {
+                stream->position = position;
+                stream->read_end = -1;
+                status = 0;
+            }
+        }
+    } else {
+        *_errno() = 9;
+    }
+    if (lr_unlock_file(stream)) {
+        stream->position = previous;
+        stream->read_end = read_end;
+        *_errno() = 5;
+        return -1;
+    }
+    return status;
 }
 
 void __cdecl lr_stream_forget(void *file)

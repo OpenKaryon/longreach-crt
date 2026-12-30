@@ -21,6 +21,8 @@ enum {
     LR_CONTROL = 32, LR_BLANK = 64, LR_HEX = 128, LR_ALPHA = 0x103
 };
 typedef unsigned short lr_wint_t;
+/* LR explicit handles own their selection. NULL in an _l call uses
+   LR ambient state. It never implicitly borrows the native locale. */
 typedef struct lr_locale *lr_locale_t;
 #ifdef LR_LOCALE_CONTROL_INDIRECT
 #define LR_CONTROL_API __declspec(dllimport)
@@ -28,8 +30,11 @@ typedef struct lr_locale *lr_locale_t;
 #define LR_CONTROL_API
 #endif
 LR_CONTROL_API lr_locale_t __cdecl _create_locale(int category, const char *name);
+/* Snapshot supported native categories under host serialization.
+   Unsupported native names return NULL with EINVAL. */
 LR_CONTROL_API lr_locale_t __cdecl _get_current_locale(void);
 LR_CONTROL_API void __cdecl _free_locale(lr_locale_t locale);
+/* Controls LR ambient state only, without native CRT isolation. */
 LR_CONTROL_API int __cdecl _configthreadlocale(int mode);
 #undef LR_CONTROL_API
 lr_locale_t __cdecl _wcreate_locale(int category, const lr_wchar_t *name);
@@ -55,16 +60,7 @@ LR_LOCALE_API int __cdecl _iswxdigit_l(lr_wint_t c, lr_locale_t locale);
 LR_LOCALE_API lr_wint_t __cdecl _towlower_l(lr_wint_t c, lr_locale_t locale);
 LR_LOCALE_API lr_wint_t __cdecl _towupper_l(lr_wint_t c, lr_locale_t locale);
 LR_LOCALE_API int __cdecl _mbtowc_l(lr_wchar_t *out, const char *src, lr_size_t count, lr_locale_t locale);
-#ifdef LR_COLLATE_INDIRECT
-#define LR_COLLATE_API __declspec(dllimport)
-#else
-#define LR_COLLATE_API
-#endif
-LR_COLLATE_API int __cdecl strcoll(const char *a, const char *b);
-LR_COLLATE_API int __cdecl wcscoll(const lr_wchar_t *a, const lr_wchar_t *b);
-LR_COLLATE_API lr_size_t __cdecl strxfrm(char *dst, const char *src, lr_size_t count);
-LR_COLLATE_API lr_size_t __cdecl wcsxfrm(lr_wchar_t *dst, const lr_wchar_t *src, lr_size_t count);
-#undef LR_COLLATE_API
+/* Ordinary collate functions belong to the host C headers and runtime. */
 LR_LOCALE_API int __cdecl _strcoll_l(const char *a, const char *b, lr_locale_t locale);
 LR_LOCALE_API int __cdecl _wcscoll_l(const lr_wchar_t *a, const lr_wchar_t *b, lr_locale_t locale);
 LR_LOCALE_API lr_size_t __cdecl _strxfrm_l(char *dst, const char *src, lr_size_t count, lr_locale_t locale);
@@ -77,11 +73,7 @@ LR_LOCALE_API unsigned long long __cdecl _strtoui64_l(const char *text, char **e
 LR_LOCALE_API double __cdecl _strtod_l(const char *text, char **end, lr_locale_t locale);
 LR_LOCALE_API int __cdecl _sscanf_l(const char *text, const char *format, lr_locale_t locale, ...);
 
-struct lr_tm;
-LR_LOCALE_API lr_size_t __cdecl _strftime_l(char *, lr_size_t, const char *,
-                                             const struct lr_tm *, lr_locale_t);
-LR_LOCALE_API lr_size_t __cdecl _wcsftime_l(lr_wchar_t *, lr_size_t, const lr_wchar_t *,
-                                             const struct lr_tm *, lr_locale_t);
+/* Locale-aware time formatting is outside this compact interface. */
 #undef LR_LOCALE_API
 
 /* Call once after all threads have stopped using locale functions. */

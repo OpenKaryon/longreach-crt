@@ -3,12 +3,13 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 import shutil
 import tempfile
 
 from abi import ConsumerProfile
-from compiler import ROOT, digest, invoke, installed_cflags
+from compiler import ROOT, digest, invoke, installed_cflags, symbols
 from config import targets
 from inspect_coff import inspect
 
@@ -22,12 +23,35 @@ def build(output, name, spec):
         work = Path(tmp) / "client"
         shutil.copytree(kit, work)
         flags = installed_cflags(metadata)
-        (work / "test-system.def").write_text("LIBRARY msvcrt.dll\nEXPORTS\n exit\n puts\n tmpfile\n native_close EXPORTAS fclose\n")
+        # Inspect calls compiled from the installed public declarations.
+        calls = {"_strcoll_l", "_wcscoll_l", "_strxfrm_l", "_wcsxfrm_l", "_sscanf_l"}
+        prefix = "_" if spec["bits"] == 32 else ""
+        for language in ("c", "c++"):
+            for indirect in (False, True):
+                obj = "locale-header-%s-%d.obj" % (language.replace("+", "p"), indirect)
+                options = [f for f in flags if f != "-std=c11"]
+                options += ["-x", language, "-std=" + ("c11" if language == "c" else "c++17")]
+                if indirect:
+                    options.append("-DLR_LOCALE_INDIRECT")
+                invoke(work, "clang", *options, ROOT / "tests/locale_header.c", "-o", obj)
+                ConsumerProfile(spec).check_objects(invoke, work, [obj])
+                expected = {("__imp_" if indirect else "") + prefix + name for name in calls}
+                actual = symbols(work, "--undefined-only", [obj])
+                if actual != expected:
+                    raise ValueError(("installed locale header calls", language, indirect, sorted(actual ^ expected)))
+        (work / "test-system.def").write_text("LIBRARY msvcrt.dll\nEXPORTS\n exit\n puts\n tmpfile\n native_close EXPORTAS fclose\n native_seek EXPORTAS fseek\n native_tell EXPORTAS ftell\n native_setlocale EXPORTAS setlocale\n native_localeconv EXPORTAS localeconv\n native_snprintf EXPORTAS _snprintf\n native_open EXPORTAS fopen\n native_open_handle EXPORTAS _open_osfhandle\n native_fdopen EXPORTAS _fdopen\n")
         invoke(work, "llvm-dlltool", "-m", spec["dlltool"], "-k", "-d", "test-system.def", "-l", "test-system.lib")
         invoke(work, "clang", *flags, ROOT / "tests/positive.c", "-o", "positive.obj")
         ConsumerProfile(spec).check_objects(invoke, work, ["positive.obj"])
         invoke(work, "clang", "--target=" + spec["gnu"], "-march=" + spec["cpu"],
                "-nostdinc", "-c", ROOT / "src/frame.S", "-o", "frame.obj")
+        kernel_sizes = {"CreatePipe": 16, "WriteFile": 20, "CreateFileW": 28,
+                        "CloseHandle": 4, "DeleteFileW": 4, "DeviceIoControl": 32}
+        kernel = ["LIBRARY kernel32.dll", "EXPORTS"]
+        for symbol, size in sorted(kernel_sizes.items()):
+            kernel.append(" " + symbol + ("@%d" % size if spec["bits"] == 32 else ""))
+        (work / "test-kernel.def").write_text("\n".join(kernel) + "\n")
+        invoke(work, "llvm-dlltool", "-m", spec["dlltool"], "-k", "-d", "test-kernel.def", "-l", "test-kernel.lib")
         common = ["/nodefaultlib", "/timestamp:0", "/subsystem:console," + spec["subsystem"]]
         invoke(work, "lld-link", *common, "/entry:positive_entry", "/out:positive.exe",
                "/map:positive.map", "positive.obj", "frame.obj", "test-system.lib", "@link.rsp")
@@ -40,15 +64,46 @@ def build(output, name, spec):
         invoke(work, "clang", *flags, ROOT / "tests/stdio_lines.c", "-o", "stdio_lines.obj")
         invoke(work, "lld-link", *common, "/entry:stdio_lines_entry", "/out:stdio_lines.exe",
                "/map:stdio_lines.map", "stdio_lines.obj", "frame.obj", "test-system.lib", "@link.rsp")
-        record = dict(target=spec["gnu"], subsystem=spec["subsystem"], sha256={})
-        for stem in ("positive", "wcsnlen", "stdio_lines"):
+        invoke(work, "clang", *flags, ROOT / "tests/seek_failure.c", "-o", "seek_failure.obj")
+        invoke(work, "lld-link", *common, "/entry:seek_failure_entry", "/out:seek_failure.exe",
+               "/map:seek_failure.map", "seek_failure.obj", "frame.obj", "test-system.lib", "@link.rsp")
+        invoke(work, "clang", *flags, ROOT / "tests/native_locale.c", "-o", "native_locale.obj")
+        invoke(work, "lld-link", *common, "/entry:native_locale_entry", "/out:native_locale.exe",
+               "/map:native_locale.map", "native_locale.obj", "frame.obj", "test-system.lib", "@link.rsp")
+        for probe in ("file_modes", "binary_large"):
+            invoke(work, "clang", *flags, ROOT / ("tests/" + probe + ".c"), "-o", probe + ".obj")
+            invoke(work, "lld-link", *common, "/entry:" + probe + "_entry", "/out:" + probe + ".exe",
+                   "/map:" + probe + ".map", probe + ".obj", "frame.obj", "test-system.lib", "test-kernel.lib", "@link.rsp")
+        allowed = {item["system_dll"]: {entry.split()[-1].split("@")[0] for entry in item["entries"]}
+                   for item in metadata["imports"].values()}
+        allowed["msvcrt.dll"].update({"exit", "puts", "tmpfile", "fclose", "fseek", "ftell",
+                                     "setlocale", "localeconv", "_snprintf", "fopen", "_open_osfhandle", "_fdopen"})
+        allowed["kernel32.dll"].update(kernel_sizes)
+        record = dict(target=spec["gnu"], subsystem=spec["subsystem"], sha256={}, imports={})
+        for stem in ("positive", "wcsnlen", "stdio_lines", "seek_failure", "native_locale", "file_modes", "binary_large"):
             image = stem + ".exe"
-            for suffix in (".exe", ".map"):
+            raw = invoke(work, "llvm-readobj", "--coff-imports", image)
+            imported = {}
+            for group in raw.split("Import {")[1:]:
+                dll = re.search(r"^  Name: (\S+)", group, re.M).group(1).lower()
+                entries = sorted(re.findall(r"^  Symbol: (\S+) \(", group, re.M))
+                if dll in imported or dll not in allowed or not set(entries) <= allowed[dll]:
+                    raise ValueError(("unexpected probe imports", image, dll, entries))
+                imported[dll] = entries
+            dlls = {"msvcrt.dll"} if stem == "wcsnlen" else {"msvcrt.dll", "kernel32.dll"}
+            if set(imported) != dlls:
+                raise ValueError(("probe DLL set", image, imported))
+            inspect(invoke, work, spec, image, imported)
+            record["imports"][image] = imported
+            suffixes = [".exe", ".map", ".exe.txt"]
+            if spec["bits"] == 64:
+                suffixes.append(".exe.unwind.txt")
+            for suffix in suffixes:
                 path = stem + suffix
                 shutil.copyfile(work / path, proof / path)
                 record["sha256"][path] = digest(proof / path)
         (proof / "manifest.json").write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
-    print(name, "three positive probes linked", flush=True)
+    print(name, "seven functional probes linked", flush=True)
 
 
 def main():
