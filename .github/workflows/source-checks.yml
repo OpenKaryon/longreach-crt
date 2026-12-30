@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+name: Source checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check Python syntax, MIT notices and host tool origins
+        run: python3 -B tools/source_check.py
