@@ -37,15 +37,18 @@ def build(output, name, spec):
         invoke(work, "lld-link", *common, "/entry:h5_wcsnlen_entry", "/out:wcsnlen.exe",
                "/map:wcsnlen.map", "direct.obj", "indirect.obj", "frame.obj", "test-system.lib",
                (output / "wcsnlen" / name / "longreach-h5-wcsnlen.lib").resolve(), "@link.rsp")
+        invoke(work, "clang", *flags, ROOT / "tests/stdio_lines.c", "-o", "stdio_lines.obj")
+        invoke(work, "lld-link", *common, "/entry:stdio_lines_entry", "/out:stdio_lines.exe",
+               "/map:stdio_lines.map", "stdio_lines.obj", "frame.obj", "test-system.lib", "@link.rsp")
         record = dict(target=spec["gnu"], subsystem=spec["subsystem"], sha256={})
-        for stem in ("positive", "wcsnlen"):
+        for stem in ("positive", "wcsnlen", "stdio_lines"):
             image = stem + ".exe"
             for suffix in (".exe", ".map"):
                 path = stem + suffix
                 shutil.copyfile(work / path, proof / path)
                 record["sha256"][path] = digest(proof / path)
         (proof / "manifest.json").write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
-    print(name, "two positive probes linked", flush=True)
+    print(name, "three positive probes linked", flush=True)
 
 
 def main():

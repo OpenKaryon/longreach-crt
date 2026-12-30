@@ -59,7 +59,8 @@ static inline void finish_input(lr_stream *s, int wide)
         int n = 0, ok = 1, drained = 0; \
         while (n < count - 1) { \
             int ch = get(file); \
-            if (ch == failure) { \
+            if (ch == failure && !(sizeof(unit) == 2 && s->position >= 0 && \
+                                   !lr_os_feof(file) && !lr_os_ferror(file))) { \
                 drained = 1; \
                 ok = n && !lr_os_ferror(file); \
                 break; \
