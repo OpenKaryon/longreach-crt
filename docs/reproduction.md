@@ -39,13 +39,15 @@ describes the independent build and differs from the earlier supplement.
 
     python3 -B tools/check.py /output
 
-This links seven small EXEs per target using only installed headers and
+This links eight small EXEs per target using only installed headers and
 archives. The checks cover system allocation pairs, locale input, calendar
 and TLS cleanup, binary wide lines, failed seeks, native locale snapshots,
 the 152-byte lconv adapter, native append/text/pipe behavior and sparse
 binary positions above 2 and 4 GiB. Separate test import libraries and the
 test stack helper never enter an installed kit. C and C++ compile-only
-probes check all four retained _l collate declarations and _sscanf_l.
+probes check all four retained _l collate declarations, _sscanf_l and
+_iswctype_l. wide_ctype.exe checks direct and imported generic classification
+against the existing predicates, including WEOF and high code units.
 
 The linker output is checked for its target PE version, actual DLLs and
 import names, AMD64 entrypoint unwind records and ABI tags. The package

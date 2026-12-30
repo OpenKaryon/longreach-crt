@@ -45,6 +45,11 @@ int __cdecl _isctype_l(int c, int mask, lr_locale_t locale)
     return classify(unit, region) & mask;
 }
 
+int __cdecl _iswctype_l(lr_wint_t c, unsigned short mask, lr_locale_t locale)
+{
+    return lr_wide_properties(c, locale) & mask;
+}
+
 int __cdecl _iswalpha_l(lr_wint_t c, lr_locale_t locale)
 {
     return lr_wide_properties(c, locale) & LR_ALPHA;

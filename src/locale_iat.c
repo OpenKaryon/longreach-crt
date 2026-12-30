@@ -6,6 +6,7 @@
 LR_BIND(_tolower_l);
 LR_BIND(_toupper_l);
 LR_BIND(_isctype_l);
+LR_BIND(_iswctype_l);
 LR_BIND(_iswalpha_l);
 LR_BIND(_iswcntrl_l);
 LR_BIND(_iswdigit_l);

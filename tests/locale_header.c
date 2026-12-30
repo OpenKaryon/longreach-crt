@@ -10,5 +10,6 @@ int locale_header_probe(lr_locale_t locale)
     return _strcoll_l("a", "b", locale) + _wcscoll_l(L"a", L"b", locale) +
            (int)_strxfrm_l(bytes, "a", 8, locale) +
            (int)_wcsxfrm_l(units, L"a", 8, locale) +
-           _sscanf_l("1", "%d", locale, &number);
+           _sscanf_l("1", "%d", locale, &number) +
+           _iswctype_l(L'A', LR_ALPHA, locale);
 }

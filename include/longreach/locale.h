@@ -48,6 +48,7 @@ lr_locale_t __cdecl _wcreate_locale(int category, const lr_wchar_t *name);
 LR_LOCALE_API int __cdecl _tolower_l(int c, lr_locale_t locale);
 LR_LOCALE_API int __cdecl _toupper_l(int c, lr_locale_t locale);
 LR_LOCALE_API int __cdecl _isctype_l(int c, int mask, lr_locale_t locale);
+LR_LOCALE_API int __cdecl _iswctype_l(lr_wint_t c, unsigned short mask, lr_locale_t locale);
 LR_LOCALE_API int __cdecl _iswalpha_l(lr_wint_t c, lr_locale_t locale);
 LR_LOCALE_API int __cdecl _iswcntrl_l(lr_wint_t c, lr_locale_t locale);
 LR_LOCALE_API int __cdecl _iswdigit_l(lr_wint_t c, lr_locale_t locale);

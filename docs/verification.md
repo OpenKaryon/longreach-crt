@@ -2,7 +2,9 @@
 
 ## Native boundary correction
 
-The implementation candidate is ad9ba71e8f5556a4c330128625ba9ebcc5d214bf.
+The native-boundary implementation starts at
+ad9ba71e8f5556a4c330128625ba9ebcc5d214bf and now includes the one required
+generic wide classification adapter for the libc++ host bridge.
 It corrects FILE mode selection, native locale ownership, binary wide
 units and AMD64 unwind coverage. Package names, link order, ABI tags and
 58/56/57 project object counts are retained. The corrected libraries are
@@ -14,9 +16,9 @@ these libraries.json digests, for Linux LLVM 21.1.8 at /project:
 
 | Target | Project objects | libraries.json SHA-256 |
 | --- | ---: | --- |
-| win7-x64-mingw13 | 57 | `cd2c8eb60e284fdb9fb4abbe6e067b2ed3c35ed6f1e26684acae47481b5df816` |
-| xp-x64 | 56 | `1099fdb55957ce780a4e320c9168f5f464459ffe1af8ed4d75ac3c254b10029e` |
-| xp-x86 | 58 | `ed093d432ebd615e2cb79e67cc781c31f2192b3dbeedb0e3fd90b49bff525c5c` |
+| win7-x64-mingw13 | 57 | `5d5c370dea63e939a4a047047cda30db81a6056ab508542fc930512793c6bcaa` |
+| xp-x64 | 56 | `e86d18b8e8486f77d7736609b3437f685dcc374ffb292155d90de26337670a33` |
+| xp-x86 | 58 | `ef474c246f09e0c5c3e7b60e18bfc9d7ae401bafbecb58bf82c8e3dd518a1bc1` |
 
 All three optional wcsnlen libraries remain byte-identical to the initial
 publication. The current build checks actual archive members, forbidden
@@ -24,11 +26,14 @@ static definitions, native providers, target PE floors and memmove_s
 unwind entries on both AMD64 targets. Twelve C/C++ direct/imported calls
 compiled from the installed locale headers passed the ABI checks.
 
-Seven functional EXEs per target passed on Windows 11: positive, wcsnlen,
-stdio_lines, seek_failure, native_locale, file_modes and binary_large.
-The 21/21 result includes sparse positions above 2 and 4 GiB, native
+Eight functional EXEs per target passed on Windows 11: positive, wcsnlen,
+stdio_lines, seek_failure, native_locale, file_modes, binary_large and wide_ctype.
+The 24/24 result includes sparse positions above 2 and 4 GiB, native
 append/text behavior, a pipe retaining native I/O after ESPIPE, mixed
-numeric/monetary code pages, cache lifetime and TLS record cleanup.
+numeric/monetary code pages, cache lifetime and TLS record cleanup. The added wide probe checks direct/IAT calls,
+C/Russian/Japanese profiles, WEOF and high code units against the existing
+classification functions. Both GNU argument types are unsigned 16-bit
+on the three real MinGW5/13 sysroots.
 Native UTF-8 selection was rejected by the host system CRT and is not
 qualified by this result. The old failed-seek control returned exit 4 on
 all three ABIs; the corrected tests returned zero. Old wide-line control

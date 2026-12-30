@@ -80,7 +80,7 @@ def surface(work, spec, members):
     prefix = "_" if spec["bits"] == 32 else ""
     needed = {prefix + s for s in ("_configthreadlocale", "_create_locale", "_free_locale",
               "_lock_file", "_unlock_file", "_set_invalid_parameter_handler", "memmove_s",
-              "_ftelli64", "_fseeki64", "_sscanf_l")}
+              "_ftelli64", "_fseeki64", "_sscanf_l", "_iswctype_l")}
     needed |= {"__imp_" + n for n in needed}
     needed |= {prefix + s for s in ("lr_thread_detach", "lr_thread_shutdown",
                                     "lr_stdio_shutdown", "lr_locale_shutdown")}

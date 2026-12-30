@@ -24,7 +24,7 @@ def build(output, name, spec):
         shutil.copytree(kit, work)
         flags = installed_cflags(metadata)
         # Inspect calls compiled from the installed public declarations.
-        calls = {"_strcoll_l", "_wcscoll_l", "_strxfrm_l", "_wcsxfrm_l", "_sscanf_l"}
+        calls = {"_strcoll_l", "_wcscoll_l", "_strxfrm_l", "_wcsxfrm_l", "_sscanf_l", "_iswctype_l"}
         prefix = "_" if spec["bits"] == 32 else ""
         for language in ("c", "c++"):
             for indirect in (False, True):
@@ -74,13 +74,18 @@ def build(output, name, spec):
             invoke(work, "clang", *flags, ROOT / ("tests/" + probe + ".c"), "-o", probe + ".obj")
             invoke(work, "lld-link", *common, "/entry:" + probe + "_entry", "/out:" + probe + ".exe",
                    "/map:" + probe + ".map", probe + ".obj", "frame.obj", "test-system.lib", "test-kernel.lib", "@link.rsp")
+        invoke(work, "clang", *flags, ROOT / "tests/wide_ctype.c", "-o", "wide_ctype.obj")
+        invoke(work, "clang", *flags, "-DLR_LOCALE_INDIRECT", "-Dwide_ctype_check=wide_ctype_indirect",
+               ROOT / "tests/wide_ctype.c", "-o", "wide_ctype_iat.obj")
+        invoke(work, "lld-link", *common, "/entry:wide_ctype_entry", "/out:wide_ctype.exe",
+               "/map:wide_ctype.map", "wide_ctype.obj", "wide_ctype_iat.obj", "frame.obj", "test-system.lib", "@link.rsp")
         allowed = {item["system_dll"]: {entry.split()[-1].split("@")[0] for entry in item["entries"]}
                    for item in metadata["imports"].values()}
         allowed["msvcrt.dll"].update({"exit", "puts", "tmpfile", "fclose", "fseek", "ftell",
                                      "setlocale", "localeconv", "_snprintf", "fopen", "_open_osfhandle", "_fdopen"})
         allowed["kernel32.dll"].update(kernel_sizes)
         record = dict(target=spec["gnu"], subsystem=spec["subsystem"], sha256={}, imports={})
-        for stem in ("positive", "wcsnlen", "stdio_lines", "seek_failure", "native_locale", "file_modes", "binary_large"):
+        for stem in ("positive", "wcsnlen", "stdio_lines", "seek_failure", "native_locale", "file_modes", "binary_large", "wide_ctype"):
             image = stem + ".exe"
             raw = invoke(work, "llvm-readobj", "--coff-imports", image)
             imported = {}
@@ -103,7 +108,7 @@ def build(output, name, spec):
                 shutil.copyfile(work / path, proof / path)
                 record["sha256"][path] = digest(proof / path)
         (proof / "manifest.json").write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
-    print(name, "seven functional probes linked", flush=True)
+    print(name, "eight functional probes linked", flush=True)
 
 
 def main():

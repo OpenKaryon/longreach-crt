@@ -60,7 +60,7 @@ No broader standalone CRT or new runtime infrastructure is planned here.
 
 This correction stops after the listed source defects, three compact kits,
 twelve installed-header compilations, exact package digest comparison,
-the two selected AMD64 unwind checks, and 21 ordinary host functional runs.
+the two selected AMD64 unwind checks, and 24 ordinary host functional runs.
 A failed check gets one repeat after its identified correction. No new
 feature ideas or additional client profiles enter this correction.
 
@@ -73,14 +73,17 @@ disabling header macros cannot repair an existing object archive.
 
 A read-only symbol audit of all three kits confirms direct and IAT
 providers for _isctype_l, _tolower_l, _toupper_l, nine supplied wide
-classification functions, _towlower_l, _towupper_l and _mbtowc_l.
+classification functions, _towlower_l, _towupper_l and _mbtowc_l. The
+consumer-required _iswctype_l now forwards to that existing classification
+core with direct and IAT entries; wint_t and wctype_t are both unsigned
+16-bit on the audited MinGW5/13 profiles. It adds no classification engine.
 The twelve named narrow predicates and _iswalnum_l, _iswgraph_l,
-_iswblank_l, _iswctype_l and _isleadbyte_l are not LR providers.
+_iswblank_l and _isleadbyte_l are not direct LR providers.
 Disabling macros alone must not send LR handles to native fallbacks.
 The host bridge must route required operations to supported LR functions
-and audit actual headers, objects and final providers. No new CRT API or
-native-layout facade was added for this SDK issue. No replacement public
-pin or large SDK build is qualified by the 21 host checks.
+and audit actual headers, objects and final providers. Only that required generic forwarding entry was added; no native-layout
+facade or other unsupported API was added for this SDK issue. No replacement public
+pin or large SDK build is qualified by the 24 host checks.
 
 Consumer evidence remains with Longreach Qt: actual MinGW headers and
 providers, libc++ locale/filebuf bridge, FILE-backed QFile and filesystem
