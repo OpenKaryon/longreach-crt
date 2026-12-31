@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include <longreach/calendar.h>
+#include <longreach/files.h>
 #include <longreach/h5.h>
 #include <longreach/stream.h>
 #define OS __declspec(dllimport)
@@ -22,13 +23,59 @@ OS int __cdecl fflush(void *);
 OS void __cdecl _lock_file(void *);
 OS void __cdecl _unlock_file(void *);
 
+typedef __INTPTR_TYPE__ search_handle;
+search_handle __cdecl _findfirst32(const char *, struct lr_finddata32 *);
+int __cdecl _findnext32(search_handle, struct lr_finddata32 *);
+search_handle __cdecl _findfirst64(const char *, struct lr_finddata64 *);
+int __cdecl _findnext64(search_handle, struct lr_finddata64 *);
+search_handle __cdecl _wfindfirst64(const lr_wchar_t *, struct lr_wfinddata64 *);
+int __cdecl _findclose(search_handle);
+
 static const lr_wchar_t name[] = L"lr-binary-large.dat";
+static const lr_wchar_t other[] = L"lr-binary-\u65e5\u672c.dat";
+
+static int find_records(void)
+{
+    const long long length = 5368709125LL; /* 5 GiB + 5 */
+    const unsigned long low = (unsigned long)length;
+    struct lr_finddata32 small;
+    struct lr_finddata64 full;
+    struct lr_wfinddata64 wide;
+    search_handle h = _findfirst32("lr-binary-large.dat", &small);
+    if (h == -1) return 31;
+    if (_findclose(h) || small.size != low) return 32;
+
+    h = _findfirst32("lr-binary-*.dat", &small);
+    if (h == -1) return 33;
+    unsigned seen = 0;
+    do {
+        if (small.size == low) seen |= 1;
+        if (!small.size) seen |= 2;
+    } while (!_findnext32(h, &small));
+    if (_findclose(h) || seen != 3) return 34;
+
+    h = _findfirst64("lr-binary-*.dat", &full);
+    if (h == -1) return 35;
+    seen = 0;
+    do {
+        if (full.size == length) seen |= 1;
+        if (!full.size && full.name[0]) seen |= 2;
+    } while (!_findnext64(h, &full));
+    if (_findclose(h) || seen != 3) return 36;
+
+    h = _wfindfirst64(other, &wide);
+    if (h == -1) return 37;
+    if (_findclose(h)) return 38;
+    for (unsigned i = 0; i < sizeof(other) / sizeof(*other); ++i)
+        if (wide.name[i] != other[i]) return 39;
+    return 0;
+}
 
 static int exercise(void *file)
 {
-    const long long offsets[2] = {2147483659LL, 4294967333LL};
+    const long long offsets[] = {2147483659LL, 4294967333LL, 5368709124LL};
     if (lr_stream_use_binary_position(file)) return 1;
-    for (unsigned i = 0; i < 2; ++i) {
+    for (unsigned i = 0; i < sizeof(offsets) / sizeof(*offsets); ++i) {
         if (_fseeki64(file, offsets[i], 0)) return 2;
         long long cookie;
         if (fgetpos(file, &cookie) || cookie != offsets[i]) return 3;
@@ -57,6 +104,14 @@ __declspec(noreturn) void __cdecl binary_large_entry(void)
     if (file) {
         lr_stream_forget(file);
         if (native_close(file) && !status) status = 23;
+    }
+    if (!status) {
+        void *second = CreateFileW(other, 0xc0000000UL, 0, 0, 1, 0x80, 0);
+        if (second == (void *)-1) status = 30;
+        else {
+            status = CloseHandle(second) ? find_records() : 40;
+            if (!DeleteFileW(other) && !status) status = 41;
+        }
     }
     lr_thread_shutdown();
     lr_stdio_shutdown();

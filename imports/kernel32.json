@@ -63,6 +63,8 @@
   "RemoveDirectoryW": 4,
   "WriteFile": 20,
   "SetFileTime": 16,
+  "FindFirstFileA": 8,
+  "FindNextFileA": 8,
   "FindFirstFileW": 8,
   "FindNextFileW": 8,
   "FindClose": 4,
