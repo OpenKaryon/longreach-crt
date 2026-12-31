@@ -9,6 +9,22 @@ using that compiler layout. No network is needed for the build.
     python3 -B tools/build.py --output /output
     python3 -B tools/verify.py /output
 
+The accepted build uses Clang built from the 21.1.8 source release.
+For the [upstream Linux x64 binary archive](https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.8/LLVM-21.1.8-Linux-X64.tar.xz)
+with SHA-256 `b3b7f2801d15d50736acea3c73982994d025b01c2f035b91ae3b49d1b575732b`,
+also export `LR_LLVM_RELEASE_METADATA=1` before building both sets of
+libraries. This option requires the exact Clang banner from LLVM commit
+`2078da43e25a4623cab2d0d60decddf709aaea28`. Leave it unset for the
+source release toolchain.
+
+The upstream binary adds its Git suffix to the CodeView producer string
+even without debug info. The option records the full banner in the build
+log and uses the short release name in the manifest and S_COMPILE3.
+tools/codeview.py checks the precise unrelocated metadata layout and
+adjusts its size, section checksum and subsequent file offsets before
+archiving. Code and data bytes stay intact. All original object and
+archive hash requirements still apply.
+
 The verifier compares the installed file sets and hashes, including four
 project archives and two system import libraries per target. The manifest
 separates object sources, extra flags, host stack references and generated

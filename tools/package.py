@@ -14,6 +14,7 @@ sys.dont_write_bytecode = True
 
 import config as h5_kit
 from compiler import BIN, ROOT, ARCHIVE, cflags, invoke, unique_imports
+from codeview import compiler_name, release_object
 from compiler import digest, symbols, implementation_flags
 from inspect_coff import check_members, frame_symbol, inspect, require_function_unwind
 from abi import ConsumerProfile
@@ -58,6 +59,7 @@ def compile_static(work, profile, flags):
             if stem == "consumer_zone":
                 extra.append("-DLR_CONSUMER_ZONE")
             invoke(work, "clang", *flags, *extra, ROOT / source, "-o", obj)
+            release_object(work / obj)
             members[obj] = dict(source=source, source_sha256=digest(ROOT / source),
                                 extra_flags=extra, sha256=digest(work / obj))
             objects.append(obj)
@@ -214,7 +216,7 @@ def package(root, name, spec):
             shutil.copyfile(source, kit / path)
         data = dict(variant="compact", target=profile.target, subsystem=spec["subsystem"],
                     consumer_profile=profile.name, file_abi=profile.tag, lconv_size=profile.lconv_size,
-                    compiler=invoke(ROOT, "clang", "--version").splitlines()[0], cflags=flags,
+                    compiler=compiler_name(invoke(ROOT, "clang", "--version").splitlines()[0]), cflags=flags,
                     implementation_flags=implementation_flags(flags),
                     archives=archives, members=members, link_order=h5_kit.ORDER, imports=imports,
                     external_frame=frame, system_references=refs, definitions=defined,

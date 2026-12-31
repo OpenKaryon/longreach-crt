@@ -47,6 +47,8 @@ jobs:
           llvm/bin/clang --version
           echo "LLVM_BIN=$RUNNER_TEMP/llvm/bin" >> "$GITHUB_ENV"
       - name: Build and verify all profiles, then link and inspect Windows clients
+        env:
+          LR_LLVM_RELEASE_METADATA: '1'
         run: |
           sudo install -d -o "$(id -u)" -g "$(id -g)" /project
           git archive HEAD | tar -xf - -C /project

@@ -10,6 +10,7 @@ import tempfile
 from abi import ConsumerProfile
 from compiler import BIN, ROOT, cflags, digest, implementation_flags, invoke, symbols
 from config import targets
+from codeview import compiler_name, enabled, release_object
 from inspect_coff import check_members
 
 ARCHIVE = "longreach-h5-wcsnlen.lib"
@@ -24,6 +25,9 @@ def build(output, name, spec):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         invoke(work, "clang", *implementation, ROOT / "src/h5_wcsnlen.cpp", "-o", MEMBER)
+        if enabled():
+            compiler_name(invoke(ROOT, "clang", "--version").splitlines()[0])
+            release_object(work / MEMBER)
         ConsumerProfile(spec).check_objects(invoke, work, [MEMBER])
         prefix = "_" if spec["bits"] == 32 else ""
         expected = {prefix + "wcsnlen", "__imp_" + prefix + "wcsnlen"}
