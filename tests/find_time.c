@@ -18,6 +18,7 @@ OS int __stdcall DeleteFileW(const lr_wchar_t *);
 OS int __cdecl _wutime64(const lr_wchar_t *, struct lr_utimbuf64 *);
 typedef __INTPTR_TYPE__ search_handle;
 int __cdecl _findclose(search_handle);
+OS search_handle __cdecl native_first64(const char *, struct lr_finddata64 *);
 int path_errors(void);
 
 static const lr_wchar_t *const names[] = {L"lr-ts-a.dat", L"lr-ts-b.dat", L"lr-ts-c.dat"};
@@ -123,6 +124,19 @@ __declspec(noreturn) void __cdecl find_time_entry(void)
     unsigned long dos = 0;
     if (!status && (_set_doserrno(999) || _findfirst64("lr-missing.dat", &missing) != -1 ||
                     *_errno() != 2 || _get_doserrno(&dos) || dos != 999)) status = 103;
+    // XP and newer hosts can report different OS errors for the same
+    // pattern. Use this system's CRT as the control for the narrow call.
+    char pattern[300];
+    for (unsigned i = 0; i < sizeof(pattern) - 1; ++i) pattern[i] = 'a';
+    pattern[sizeof(pattern) - 1] = 0;
+    if (!status) {
+        *_errno() = 0;
+        if (native_first64(pattern, &missing) != -1) status = 104;
+        int expected = *_errno();
+        *_errno() = 0;
+        if (!status && (!expected || _findfirst64(pattern, &missing) != -1 ||
+                        *_errno() != expected)) status = 105;
+    }
     unsigned created = 0;
     for (unsigned i = 0; !status && i < 3; ++i) {
         void *file = CreateFileW(names[i], 0x40000000UL, 0, 0, 1, 0x80, 0);

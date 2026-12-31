@@ -54,7 +54,7 @@ def build(output, name, spec, security=False):
                 actual = symbols(work, "--undefined-only", [obj])
                 if actual != expected:
                     raise ValueError(("installed locale header calls", language, indirect, sorted(actual ^ expected)))
-        (work / "test-system.def").write_text("LIBRARY msvcrt.dll\nEXPORTS\n exit\n puts\n tmpfile\n native_close EXPORTAS fclose\n native_getws EXPORTAS fgetws\n native_putws EXPORTAS fputws\n native_seek EXPORTAS fseek\n native_tell EXPORTAS ftell\n native_setlocale EXPORTAS setlocale\n native_localeconv EXPORTAS localeconv\n native_snprintf EXPORTAS _snprintf\n native_open EXPORTAS fopen\n native_open_handle EXPORTAS _open_osfhandle\n native_fdopen EXPORTAS _fdopen\n")
+        (work / "test-system.def").write_text("LIBRARY msvcrt.dll\nEXPORTS\n exit\n puts\n tmpfile\n native_close EXPORTAS fclose\n native_getws EXPORTAS fgetws\n native_putws EXPORTAS fputws\n native_seek EXPORTAS fseek\n native_tell EXPORTAS ftell\n native_setlocale EXPORTAS setlocale\n native_localeconv EXPORTAS localeconv\n native_snprintf EXPORTAS _snprintf\n native_open EXPORTAS fopen\n native_open_handle EXPORTAS _open_osfhandle\n native_fdopen EXPORTAS _fdopen\n native_first64 EXPORTAS _findfirst64\n")
         invoke(work, "llvm-dlltool", "-m", spec["dlltool"], "-k", "-d", "test-system.def", "-l", "test-system.lib")
         invoke(work, "clang", *flags, ROOT / "tests/positive.c", "-o", "positive.obj")
         ConsumerProfile(spec).check_objects(invoke, work, ["positive.obj"])
@@ -126,7 +126,12 @@ def build(output, name, spec, security=False):
             for group in raw.split("Import {")[1:]:
                 dll = re.search(r"^  Name: (\S+)", group, re.M).group(1).lower()
                 entries = sorted(re.findall(r"^  Symbol: (\S+) \(", group, re.M))
-                if dll in imported or dll not in allowed or not set(entries) <= allowed[dll]:
+                permitted = allowed.get(dll, set())
+                if stem == "find_time" and dll == "msvcrt.dll":
+                    permitted = permitted | {"_findfirst64"}
+                    if "_findfirst64" not in entries:
+                        raise ValueError("missing native search control")
+                if dll in imported or dll not in allowed or not set(entries) <= permitted:
                     raise ValueError(("unexpected probe imports", image, dll, entries))
                 imported[dll] = entries
             dlls = {"msvcrt.dll"} if stem == "wcsnlen" else {"msvcrt.dll", "kernel32.dll"}

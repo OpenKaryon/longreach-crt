@@ -74,6 +74,14 @@ static int convert(struct match *match, const struct search_data *data,
     return 0;
 }
 
+static int first_failure(unsigned long code)
+{
+    // XP reports ERROR_FILENAME_EXCED_RANGE for an oversized pattern.
+    // Its _findfirst64 maps this to EINVAL. Newer hosts may instead
+    // report a missing file, which retains the normal ENOENT mapping.
+    return code == 206 ? lr_file_error(22) : lr_io_failure(code);
+}
+
 /* Publish only a complete result. Failed continuation leaves the old
    caller record intact. A failed first conversion releases the search. */
 static lr_search search(lr_search previous, const void *pattern, struct match *match,
@@ -92,7 +100,7 @@ static lr_search search(lr_search previous, const void *pattern, struct match *m
         if (pattern) {
             handle = FindFirstFileA((const char *)pattern, &data);
             if (handle == (void *)-1)
-                return lr_io_failure(GetLastError());
+                return first_failure(GetLastError());
         } else if (!FindNextFileA(handle, &data)) {
             return lr_io_failure(GetLastError());
         }
@@ -107,7 +115,7 @@ static lr_search search(lr_search previous, const void *pattern, struct match *m
             error = GetLastError();
         }
         if (handle == (void *)-1)
-            return lr_io_failure(error);
+            return first_failure(error);
     } else if (!FindNextFileW(handle, &data)) {
         return lr_io_failure(GetLastError());
     }
