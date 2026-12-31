@@ -10,6 +10,14 @@ from compiler import installed_cflags
 
 
 class InstalledFlags(unittest.TestCase):
+    def test_missing_include_root(self):
+        with self.assertRaises(ValueError):
+            installed_cflags({"cflags": ["-include", "longreach/lconv.h", "-c"]})
+
+    def test_ambiguous_include_root(self):
+        with self.assertRaises(ValueError):
+            installed_cflags({"cflags": ["-I/first", "-I/second", "-c"]})
+
     def test_relocated_record_and_unchanged_input(self):
         record = {"cflags": ["--target=i686-w64-windows-gnu", "-I/first-tree/include",
                              "-include", "longreach/file_contract.h", "-c"]}
