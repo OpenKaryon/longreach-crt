@@ -65,12 +65,13 @@ static int convert(struct match *match, const struct search_data *data,
         return lr_file_error(38);
     }
     match->name.narrow[0] = 0; // Start the narrow member before the OS writes to it.
-    int fallback = 0;
+    // Let Windows select the code page's default character for an
+    // unrepresentable name. Only a wide search preserves exact identity.
     int count = WideCharToMultiByte(cp, cp == 65001 ? 0 : 0x400, data->names.wide.name, -1,
-                                    match->name.narrow, 260, 0, cp == 65001 ? 0 : &fallback);
+                                    match->name.narrow, 260, 0, 0);
     if (!count)
         return lr_file_error(GetLastError() == 122 ? 34 : 42);
-    return fallback ? lr_file_error(42) : 0;
+    return 0;
 }
 
 /* Publish only a complete result. Failed continuation leaves the old

@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: MIT
 #include <longreach/files.h>
+#include <longreach/locale.h>
+#include <longreach/errors.h>
 #include <longreach/h5.h>
 
 #define OS __declspec(dllimport)
 OS __declspec(noreturn) void __cdecl exit(int);
 OS int __cdecl puts(const char *);
+OS int *__cdecl _errno(void);
+OS unsigned __stdcall GetACP(void);
+OS int __stdcall WideCharToMultiByte(unsigned, unsigned long, const lr_wchar_t *, int,
+                                      char *, int, const char *, int *);
 OS void *__stdcall CreateFileW(const lr_wchar_t *, unsigned long, unsigned long, void *,
                                unsigned long, unsigned long, void *);
 OS int __stdcall CloseHandle(void *);
@@ -39,6 +45,7 @@ static int label(void) \
         } \
         seen |= 1U << i; \
     } while (!next(h, &entry)); \
+    if (*_errno() != 2) { _findclose(h); return 6; } \
     return _findclose(h) || seen != 7 ? 5 : 0; \
 }
 
@@ -48,9 +55,74 @@ SEARCH(wsmall, _wfindfirst32, _wfindnext32, lr_wfinddata32, lr_wchar_t, L"lr-ts-
 SEARCH(wlarge, _wfindfirst32i64, _wfindnext32i64, lr_wfinddata32i64, lr_wchar_t, L"lr-ts-?.dat", L"lr-ts-b.dat")
 SEARCH(full, _findfirst64, _findnext64, lr_finddata64, char, "lr-ts-?.dat", "lr-ts-b.dat")
 
+SEARCH(wfull, _wfindfirst64, _wfindnext64, lr_wfinddata64, lr_wchar_t, L"lr-ts-?.dat", L"lr-ts-b.dat")
+SEARCH(mixed, _findfirst64i32, _findnext64i32, lr_finddata64i32, char, "lr-ts-?.dat", "lr-ts-b.dat")
+SEARCH(wmixed, _wfindfirst64i32, _wfindnext64i32, lr_wfinddata64i32, lr_wchar_t, L"lr-ts-?.dat", L"lr-ts-b.dat")
+
+#ifdef __i386__
+OS search_handle __cdecl _findfirst(const char *, struct lr_finddata32 *);
+OS int __cdecl _findnext(search_handle, struct lr_finddata32 *);
+static int legacy(void)
+{
+    struct lr_finddata32 entry;
+    search_handle h = _findfirst("lr-ts-?.dat", &entry);
+    if (h == -1) return 80;
+    unsigned count = 0;
+    do {
+        if (entry.name[6] == 'b' && entry.time_write != -1) {
+            _findclose(h);
+            return 81;
+        }
+        ++count;
+    } while (!_findnext(h, &entry));
+    return _findclose(h) || count != 3 ? 82 : 0;
+}
+#endif
+
+static const lr_wchar_t *const paths[] = {L"lr-cp-a.dat", L"lr-cp-b\u65e5.dat", L"lr-cp-c.dat"};
+
+static int non_acp(void)
+{
+    unsigned cp = GetACP() == 1251 ? 1252 : 1251;
+    if (!lr_set_ctype(cp == 1251 ? "ru-RU.1251" : "en-US.1252")) return 90;
+    char expected[260];
+    int substituted = 0;
+    int n = WideCharToMultiByte(cp, 0x400, paths[1], -1, expected, 260, 0, &substituted);
+    if (!n || !substituted) return 91;
+
+    struct lr_finddata64 item;
+    search_handle h = _findfirst64("lr-cp-b*.dat", &item);
+    if (h == -1) return 92;
+    if (_findclose(h)) return 93;
+    for (int j = 0; j < n; ++j)
+        if (item.name[j] != expected[j]) return 94;
+
+    h = _findfirst64("lr-cp-*.dat", &item);
+    if (h == -1) return 95;
+    unsigned mask = 0;
+    do {
+        unsigned i = (unsigned)item.name[6] - 'a';
+        if (i > 2 || (mask & (1U << i))) { _findclose(h); return 96; }
+        mask |= 1U << i;
+    } while (!_findnext64(h, &item));
+    int end = *_errno();
+    if (_findclose(h) || mask != 7 || end != 2) return 97;
+    struct lr_wfinddata64 wide;
+    h = _wfindfirst64(L"lr-cp-b*.dat", &wide);
+    if (h == -1 || _findclose(h)) return 98;
+    for (unsigned j = 0; ; ++j) {
+        if (wide.name[j] != paths[1][j]) return 99;
+        if (!wide.name[j]) return 0;
+    }
+}
+
 __declspec(noreturn) void __cdecl find_time_entry(void)
 {
     int status = path_errors();
+    struct lr_finddata64 missing;
+    unsigned long dos = 0;
+    if (!status && (_set_doserrno(999) || _findfirst64("lr-missing.dat", &missing) != -1 ||
+                    *_errno() != 2 || _get_doserrno(&dos) || dos != 999)) status = 103;
     unsigned created = 0;
     for (unsigned i = 0; !status && i < 3; ++i) {
         void *file = CreateFileW(names[i], 0x40000000UL, 0, 0, 1, 0x80, 0);
@@ -59,13 +131,25 @@ __declspec(noreturn) void __cdecl find_time_entry(void)
         struct lr_utimbuf64 times = {stamps[0], stamps[i]};
         if (!CloseHandle(file) || _wutime64(names[i], &times)) status = 71;
     }
-    int (*const cases[])(void) = {small, large, wsmall, wlarge, full};
+    int (*const cases[])(void) = {small, large, wsmall, wlarge, full, wfull, mixed, wmixed};
     for (unsigned i = 0; !status && i < sizeof(cases) / sizeof(*cases); ++i) {
         int failure = cases[i]();
-        if (failure) status = (int)i * 10 + failure;
+        if (failure) status = 110 + (int)i * 10 + failure;
     }
+#ifdef __i386__
+    if (!status) status = legacy();
+#endif
     while (created)
         if (!DeleteFileW(names[--created]) && !status) status = 72;
+    for (unsigned i = 0; !status && i < 3; ++i) {
+        void *file = CreateFileW(paths[i], 0x40000000UL, 0, 0, 1, 0x80, 0);
+        if (file == (void *)-1) { status = 83; break; }
+        ++created;
+        if (!CloseHandle(file)) status = 84;
+    }
+    if (!status) status = non_acp();
+    while (created)
+        if (!DeleteFileW(paths[--created]) && !status) status = 85;
     lr_thread_shutdown();
     lr_stdio_shutdown();
     lr_locale_shutdown();

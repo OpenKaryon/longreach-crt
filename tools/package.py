@@ -127,6 +127,9 @@ def check_abi(name, defined, references, frame, work, members):
         if kind == "defined":
             for symbol, owner in added.items():
                 lines.remove(owner + ": " + symbol)
+        else:
+            for symbol, owner in contract.get("additional_references", {}).items():
+                lines.remove(owner + ": " + symbol)
         actual = hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
         if contract["member_" + kind] != actual:
             raise ValueError((name, "object symbol drift", kind, actual))

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "owner.hpp"
+#include <longreach/errors.h>
 #include "path_variant.h"
 #ifdef LR_P3_LCONV
 #include "import_private.h"
@@ -7,6 +8,14 @@
 
 extern "C" __declspec(dllimport) unsigned long __stdcall GetFullPathNameW(
     const lr_wchar_t *, unsigned long, lr_wchar_t *, lr_wchar_t **);
+
+// Status requests publish the underlying Windows failure. Search APIs
+// have a different contract and leave the caller's DOS error untouched.
+static int path_failure(unsigned long code)
+{
+    _set_doserrno(code);
+    return lr_io_failure(code);
+}
 
 static unsigned lower(unsigned c)
 {
@@ -44,7 +53,7 @@ extern "C" int __cdecl _wstat64(const lr_wchar_t *path, lr_stat64 *out)
         /* Resolve relative paths only once even if another thread changes cwd. */
         unsigned long length = GetFullPathNameW(path, 260, storage, 0);
         if (!length)
-            return lr_io_failure(GetLastError());
+            return path_failure(GetLastError());
         if (length >= 260)
             return lr_file_error(38);
         path = drive = storage;
@@ -54,7 +63,7 @@ extern "C" int __cdecl _wstat64(const lr_wchar_t *path, lr_stat64 *out)
     /* Query metadata only. Share read, write and delete. Allow directories. */
     void *handle = CreateFileW(path, 0, 7, 0, 3, 0x02000000UL, 0);
     if (handle == (void *)-1)
-        return lr_io_failure(GetLastError());
+        return path_failure(GetLastError());
     Owner<void, CloseHandle> file(handle);
     return lr_disk_status(file.get(), device, executable_name(path), out);
 }
