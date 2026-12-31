@@ -10,7 +10,7 @@
 | 4 | Wide function addresses | MinGW expands plain calls but references getwc and putwc when their addresses are taken. Supply both direct and imported forms and check the position after each operation. |
 | 5 | TZ suffix | Recognize the daylight label prefix. Compare winter and summer conversions and round trips. Explicit transition dates remain unsupported. |
 | 6 | Incomplete include flag | Reject empty or split -I in a manifest. The generator always emits the joined form. |
-| 7 | File errors | A failed path lookup left stale _doserrno. Publish the OS error on path failure. Missing and long search patterns matched the system on Windows 11. Keep existing mappings for unconfirmed cases. |
+| 7 | File errors | A failed path lookup left stale _doserrno. Publish the OS error on path failure. The 299-byte pattern matched on Windows 11 but exposed EINVAL on both XP systems. Map error 206 specifically for the first search and compare the result with native _findfirst64 on each host. |
 | 8 | Pushback at zero | Track pushback separately and reset it on seek or rewind. Check consumption, discard and subsequent large positions. |
 | 9 | Real MinGW headers | The optional check_mingw.py test compiles C and C++ and inspects linked providers. It exposed two additional MinGW 13 import slots for _stat64i32 and _fstat64i32. |
 | 10 | Alternate timezone storage | Three unreferenced const slots had internal linkage. Require external linkage and inspect their COFF names separately. The alternative object stays outside every kit. |

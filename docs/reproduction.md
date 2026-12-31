@@ -45,8 +45,11 @@ without a final newline. The host stack probe is a separate field. Do not
 refresh these values for a source-only migration. A required addition
 is listed by exact name and owning object in additional_definitions.
 The verifier requires it in both views before checking the original
-digests on the remaining symbols. MinGW 13 alone requires the extra
-__imp__wstat64i32 slot in pathstat.obj.
+digests on the remaining symbols. All profiles provide direct and
+imported getwc and putwc. MinGW 13 alone requires three additional
+status import slots. The additional_references entries pin new internal
+edges by consuming object and symbol. The original system imports and
+the host stack probe still have to match exactly.
 
 The per-member digests also cover the original C11 object assignments.
 For each core kit, sort the output lines of llvm-nm -g -A -j with
@@ -97,7 +100,11 @@ _iswctype_l. wide_ctype.exe checks direct and imported generic classification
 against the existing predicates, including WEOF and high code units.
 
 The standalone owner header is compiled in C and C++. The scan probe
-covers descending ranges and wide destinations in C, CP1251 and UTF-8.
+covers descending ranges, a CP932 trail byte equal to the closing
+delimiter, UTF-8 supplementary characters and the private wide input
+path. The search test checks the GNU x86 aliases, all eight timestamp
+and size layouts, lossless wide names and an explicit code page that
+differs from the system ANSI page. Only that test imports the system _findfirst64 as a control.
 The calendar and locale program checks UTC with and without an offset,
 the Unix epoch west of UTC, leap day, both 2024 US clock changes,
 local and UTC conversion, time strings, integer parsing, case mapping
@@ -121,8 +128,9 @@ On a compatible Windows host run every EXE from /output/positive/TARGET.
 Each must print its success line and return zero. file_modes.exe creates
 lr-file-modes.dat with CREATE_NEW, and binary_large.exe creates
 lr-binary-large.dat with CREATE_NEW and requires sparse-file support.
-find_time.exe creates lr-ts-a.dat through lr-ts-c.dat and requires a
-filesystem that preserves timestamps through 2040. Run in a new empty
+find_time.exe creates lr-ts- and lr-cp- fixtures, including a Unicode
+file name, and requires a filesystem that preserves timestamps through
+2040. Run in a new empty
 directory on a volume where the system tmpfile can create its temporary
 file. The large-file test reopens the sparse seed without truncation.
 Record any SKIP lines from native_locale.exe separately. Native Japanese

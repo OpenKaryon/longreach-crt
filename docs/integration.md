@@ -148,5 +148,7 @@ A conversion failure or insufficient space is distinct from ENOENT.
 
 For a missing file, a path status call reports ENOENT and the Windows
 lookup error in _doserrno. A search miss and normal end of enumeration
-report ENOENT without overwriting _doserrno. Do not rely on the same
-mapping for untested network or device errors.
+report ENOENT without overwriting _doserrno. A search pattern that
+triggers Windows error 206 on XP returns EINVAL. The same test can
+report ENOENT on a newer host. Other network and device errors have
+not been exhaustively compared.

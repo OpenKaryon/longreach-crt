@@ -5,7 +5,8 @@
 - Keep binary FILE cursors in sync across wide function pointers and
   pushback at zero. Provide all three MinGW 13 status import slots.
 - Continue searches across lossy code-page conversions. Preserve the
-  Windows error from failed path status requests.
+  Windows error from failed path status requests and match XP search
+  errors for oversized patterns.
 - Match UTF-16 scansets by scalar for narrow output and recognize
   the daylight prefix in extended TZ strings.
 - Verify optional real MinGW callers, legacy timezone linkage, named

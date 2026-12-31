@@ -2,7 +2,7 @@
 
 ## Follow-up to cb5a891
 
-The reference packages were rebuilt from the cf7b80c Git snapshot at
+The reference packages were rebuilt from the d07f0c9 Git snapshot at
 /project with Linux LLVM 21.1.8. The 63 installed files, including all
 three manifests, and three optional packages matched the working build.
 All 30 functional programs matched byte for byte. Of the 21 libraries
@@ -12,9 +12,9 @@ headers, ABI tags and link order are unchanged.
 
 | Target | Objects | External definitions | libraries.json SHA-256 |
 | --- | ---: | ---: | --- |
-| xp-x86 | 58 | 348 | `b41ddafc54e4c1fbe9aef285c623350c7677ccb4bf4699ba258c7f0808b970ae` |
-| xp-x64 | 56 | 335 | `2f7e2f45520df4564a646d275d6f8fad7dca5f67174036763bf92243b2c35cc2` |
-| win7-x64-mingw13 | 57 | 340 | `84900d4ed60cadeaeba139c7ddaaa1b5d203380e5d1175a04691c7a1dfcedd82` |
+| xp-x86 | 58 | 348 | `c455d794cfc43ae4f9c663f3690cfc990f8b1e0734acb4b23aee4b77e4065728` |
+| xp-x64 | 56 | 335 | `8b5188d0d229f0deed537787819f2bbc4d3e7504ade0527056fb58e3a10e768d` |
+| win7-x64-mingw13 | 57 | 340 | `d2ad170edf413f34dd7a5796e291a4a87c571370516012b950aed9bf38680a04` |
 
 Direct and imported getwc and putwc belong to stdio_wchar.obj. Only
 MinGW 13 adds _stat64i32 and _fstat64i32 import slots in narrow_status.obj
@@ -32,6 +32,35 @@ errors, the daylight suffix behavior, substitution during enumeration,
 the untracked wide function addresses and the loss of tracking after
 pushback at offset zero. The internal wide scanset probe now consumes
 two UTF-16 units for a supplementary character and rejects its inverse.
+
+### Guest results for d07f0c9
+
+Each guest ran its matching ten functional executables. The copied
+binaries were read back and matched against the clean build. All
+mandatory success lines matched and all exit codes were zero.
+
+| Guest | Programs | ANSI code page | Unavailable native selections |
+| --- | ---: | ---: | --- |
+| XP SP3 x86, build 2600 | 10/10 | 1251 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| XP x64 SP2, build 3790 | 10/10 | 1252 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| Windows 7 SP1 AMD64, build 7601 | 10/10 | 1251 | UTF-8 LC_ALL |
+
+The optional selections above remain unqualified. The separate explicit
+CP932 scanset checks passed on all three guests. The binary file tests
+covered pushback at zero, rewind and sparse positions through 5 GiB + 5.
+The search tests selected code page 1252 on the 1251 guests and 1251
+on the 1252 guest. Each narrow search returned the three entries. The
+wide search also retained the exact Japanese character.
+
+A separate comparison executable on each guest matched system results
+in 12 winter and summer conversions across six TZ strings. The original
+long-pattern search returned errno 38 on both XP systems. The system
+control returned 22 there and 2 on Windows 7. After the first-search
+correction the adapter matched all three. The tested search errors left
+_doserrno unchanged. A missing path status request set it to 2.
+
+These are isolated CRT runs. Consumer SDKs, Wine and GitHub-only suites
+are outside this verification.
 
 ## Compatibility fixes following 2803907
 
