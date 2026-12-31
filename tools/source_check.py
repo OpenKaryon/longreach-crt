@@ -16,7 +16,7 @@ def main():
     for name in filter(None, files):
         path = ROOT / name
         data = path.read_bytes()
-        if path.suffix in (".c", ".cpp", ".h", ".inc", ".S", ".py", ".yml"):
+        if path.suffix in (".c", ".cpp", ".h", ".hpp", ".inc", ".S", ".py", ".yml"):
             if b"SPDX-License-Identifier: MIT" not in data[:250]:
                 raise ValueError((name, "missing MIT declaration"))
             count += 1

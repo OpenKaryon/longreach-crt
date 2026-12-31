@@ -41,6 +41,14 @@ def cflags(profile, abi):
     return flags
 
 
+def implementation_flags(client_flags):
+    """Build the freestanding implementation independently of C client flags."""
+    return [flag for flag in client_flags if flag != "-std=c11"] + [
+        "-std=c++23", "-fno-exceptions", "-fno-rtti",
+        "-Wglobal-constructors", "-Wexit-time-destructors", "-Wc99-extensions",
+    ]
+
+
 def digest(path):
     # Link maps and emulator images can be much larger than the other
     # package inputs. Keep the memory cost independent of file size.

@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True
 
 import config as h5_kit
 from compiler import BIN, ROOT, ARCHIVE, cflags, invoke, unique_imports
-from compiler import digest, symbols
+from compiler import digest, symbols, implementation_flags
 from inspect_coff import check_members, frame_symbol, inspect, require_function_unwind
 from abi import ConsumerProfile
 
@@ -52,11 +52,13 @@ def compile_static(work, spec, profile, flags):
         objects = []
         for stem in stems:
             obj = stem + ".obj"
-            source = "src/" + ("timezone" if stem == "consumer_zone" else stem) + ".c"
+            unit = "src/" + ("timezone" if stem == "consumer_zone" else stem)
+            source = unit + (".cpp" if (ROOT / (unit + ".cpp")).is_file() else ".c")
+            language = implementation_flags(flags) if source.endswith(".cpp") else flags
             extra = ["-fdata-sections"] if library != ARCHIVE or stem == "gnu_files" else []
             if stem == "consumer_zone":
                 extra.append("-DLR_CONSUMER_ZONE")
-            invoke(work, "clang", *flags, *extra, ROOT / source, "-o", obj)
+            invoke(work, "clang", *language, *extra, ROOT / source, "-o", obj)
             members[obj] = dict(source=source, source_sha256=digest(ROOT / source),
                                 extra_flags=extra, sha256=digest(work / obj))
             objects.append(obj)
@@ -187,6 +189,7 @@ def package(root, name, spec):
         data = dict(variant="compact", target=profile.target, subsystem=spec["subsystem"],
                     consumer_profile=profile.name, file_abi=profile.tag, lconv_size=profile.lconv_size,
                     compiler=invoke(ROOT, "clang", "--version").splitlines()[0], cflags=flags,
+                    implementation_flags=implementation_flags(flags),
                     archives=archives, members=members, link_order=h5_kit.ORDER, imports=imports,
                     external_frame=frame, system_references=refs, definitions=defined,
                     sha256={path: digest(source) for path, source in files.items()})

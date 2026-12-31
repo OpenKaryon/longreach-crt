@@ -8,7 +8,7 @@ import shutil
 import tempfile
 
 from abi import ConsumerProfile
-from compiler import BIN, ROOT, cflags, digest, invoke, symbols
+from compiler import BIN, ROOT, cflags, digest, implementation_flags, invoke, symbols
 from config import targets
 from inspect_coff import check_members
 
@@ -17,12 +17,12 @@ MEMBER = "h5_wcsnlen.obj"
 
 
 def build(output, name, spec):
-    flags = cflags(spec, "gnu") + ConsumerProfile(spec).flags
+    flags = implementation_flags(cflags(spec, "gnu") + ConsumerProfile(spec).flags)
     package = output / "wcsnlen" / name
     package.mkdir(parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        invoke(work, "clang", *flags, "-fdata-sections", ROOT / "src/h5_wcsnlen.c", "-o", MEMBER)
+        invoke(work, "clang", *flags, "-fdata-sections", ROOT / "src/h5_wcsnlen.cpp", "-o", MEMBER)
         ConsumerProfile(spec).check_objects(invoke, work, [MEMBER])
         prefix = "_" if spec["bits"] == 32 else ""
         expected = {prefix + "wcsnlen", "__imp_" + prefix + "wcsnlen"}
