@@ -18,6 +18,11 @@ class InstalledFlags(unittest.TestCase):
         with self.assertRaises(ValueError):
             installed_cflags({"cflags": ["-I/first", "-I/second", "-c"]})
 
+    def test_empty_or_split_include(self):
+        for args in (["-I"], ["-I", "/old/include"], ["-I", "-c"]):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                installed_cflags({"cflags": args})
+
     def test_relocated_record_and_unchanged_input(self):
         record = {"cflags": ["--target=i686-w64-windows-gnu", "-I/first-tree/include",
                              "-include", "longreach/file_contract.h", "-c"]}

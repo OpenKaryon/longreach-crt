@@ -106,11 +106,15 @@ static int view(const char *numeric, unsigned numeric_cp,
     for (unsigned i = 0; i < 10; ++i)
         if (!equal(a[i], b[i]))
             return 13;
-    const unsigned char *x = (const unsigned char *)&native->int_frac_digits;
-    const unsigned char *y = (const unsigned char *)&copy->int_frac_digits;
-    for (unsigned i = 0; i < 8; ++i)
-        if (x[i] != y[i])
-            return 14;
+    if (native->int_frac_digits != copy->int_frac_digits ||
+        native->frac_digits != copy->frac_digits ||
+        native->p_cs_precedes != copy->p_cs_precedes ||
+        native->p_sep_by_space != copy->p_sep_by_space ||
+        native->n_cs_precedes != copy->n_cs_precedes ||
+        native->n_sep_by_space != copy->n_sep_by_space ||
+        native->p_sign_posn != copy->p_sign_posn ||
+        native->n_sign_posn != copy->n_sign_posn)
+        return 14;
 #ifdef LR_P3_LCONV
     const unsigned index[8] = {0, 1, 3, 4, 5, 6, 8, 9};
     const lr_wchar_t *w[8] = {copy->_W_decimal_point, copy->_W_thousands_sep,

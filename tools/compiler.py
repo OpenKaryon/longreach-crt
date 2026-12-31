@@ -68,7 +68,7 @@ def installed_cflags(record):
     """Use the copied kit headers regardless of the recorded source root."""
     flags = list(record["cflags"])
     includes = [i for i, flag in enumerate(flags) if flag.startswith("-I")]
-    if len(includes) != 1:
-        raise ValueError("expected exactly one recorded project include directory")
+    if len(includes) != 1 or flags[includes[0]] == "-I":
+        raise ValueError("expected one joined -Ipath project include directory")
     flags[includes[0]] = "-Iinclude"
     return flags
