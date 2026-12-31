@@ -38,7 +38,54 @@ def check_sdk(work, driver, command, profile, prefix):
     return names
 
 
-def check(output, target, driver):
+def owner(rows, name):
+    matches = [row[-1] for row in rows if len(row) >= 4 and row[1] == name]
+    if len(matches) != 1:
+        raise ValueError(("ambiguous or missing map entry", name, matches))
+    return matches[0]
+
+
+def check_joint(work, driver, command, profile, prefix, providers, external):
+    # Keep real startup and default libraries. The explicit kit precedes
+    # implicit runtime libraries from the driver. Inspect the final image.
+    subprocess.run([*command[:-1], ROOT / "tests/mingw_runtime.c", "-o", "runtime.obj"],
+                   cwd=work, check=True)
+    profile.check_objects(invoke, work, ["runtime.obj"])
+    subprocess.run([driver, "runtime.obj", "consumer.obj", "external.obj", "@link.rsp",
+                    "-Wl,--no-gc-sections,--no-demangle,--Xlink=/map:joint.map",
+                    "-o", "joint.exe"], cwd=work, check=True)
+    rows = [line.split() for line in (work / "joint.map").read_text().splitlines()]
+    for name, provider in providers.items():
+        if owner(rows, name) != provider:
+            raise ValueError(("joint provider changed", name, provider, owner(rows, name)))
+    raw = invoke(work, "llvm-readobj", "--coff-imports", "joint.exe")
+    imports = {s.lower() for s in re.findall(r"^  Name: (\S+)", raw, re.M)}
+    if imports != {"kernel32.dll", "msvcrt.dll"}:
+        raise ValueError(("joint DLLs", imports))
+    if profile.lconv_size == 152:
+        # Check the wrapper's direct dependency and its final provider.
+        member = "lib64_libmsvcrt_common_a-stat64.o"
+        path = subprocess.check_output([driver, "-print-file-name=libmsvcrt.a"],
+                                       cwd=work, text=True).strip()
+        refs = invoke(work, "llvm-nm", "--undefined-only", "-A", path)
+        if not re.search(re.escape(":" + member + ":") + r"\s+U _stat64$", refs, re.M):
+            raise ValueError("unverified MinGW stat64 dependency")
+        if (owner(rows, "stat64") != "libmsvcrt:" + member or
+                owner(rows, "_stat64") != "longreach-consumer:narrow_status.obj" or
+                re.search(r"Symbol: _stat64\s", raw)):
+            raise ValueError("unexpected joint stat64 route")
+    else:
+        for name in external:
+            if owner(rows, prefix + name).lower() != "libmsvcrt:msvcrt.dll":
+                raise ValueError(("joint calendar provider", name))
+    if owner(rows, prefix + "fclose") != "longreach-stdio-iat:stdio_iat.obj":
+        raise ValueError("unexpected joint close provider")
+    for op in ("fgetpos", "fsetpos"):
+        if owner(rows, prefix + op) != "longreach-stdio-iat:stdio_cookie.obj":
+            raise ValueError(("joint cookie provider", op))
+
+
+def check(output, target, driver, save_clients=None):
     spec = targets()[target]
     profile = ConsumerProfile(spec)
     kit = output / "h5-libs" / target
@@ -94,12 +141,20 @@ def check(output, target, driver):
             invoke(work, "lld-link", "/dll", "/noentry", "/nodefaultlib", "/opt:noref",
                    "/out:client.dll", "/map:client.map", "consumer.obj", "frame.obj", "@link.rsp")
             rows = [line.split() for line in (work / "client.map").read_text().splitlines()]
-            for name in sorted(expected):
-                owners = [row[-1] for row in rows if len(row) >= 4 and row[1] == name]
-                if len(owners) != 1 or not owners[0].startswith("longreach-"):
-                    raise ValueError((target, lang, "unexpected provider", name, owners))
-                print(target, lang, name, owners[0])
+            providers = {name: owner(rows, name) for name in sorted(expected)}
+            for name, provider in providers.items():
+                if not provider.startswith("longreach-"):
+                    raise ValueError((target, lang, "unexpected provider", name, provider))
+                print(target, lang, name, provider)
             external = check_sdk(work, driver, command, profile, prefix)
+            check_joint(work, driver, command, profile, prefix, providers, external)
+            if save_clients:
+                dest = save_clients / target
+                dest.mkdir(parents=True, exist_ok=True)
+                for suffix in (".exe", ".map"):
+                    path = dest / ("joint-" + lang.replace("++", "xx") + suffix)
+                    with path.open("xb") as out:
+                        out.write((work / ("joint" + suffix)).read_bytes())
             for name in sorted(external):
                 print(target, lang, prefix + name, "MinGW" if p3 else "msvcrt.dll")
 
@@ -109,5 +164,6 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--target", choices=targets(), required=True)
     parser.add_argument("--driver", required=True, help="Absolute path to target Clang wrapper")
+    parser.add_argument("--save-clients", type=Path, help="New output for joint EXEs and maps")
     args = parser.parse_args()
-    check(args.output.resolve(), args.target, args.driver)
+    check(args.output.resolve(), args.target, args.driver, args.save_clients)

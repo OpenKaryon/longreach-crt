@@ -12,6 +12,14 @@
 #include <longreach/gnu_lconv.h>
 #include <longreach/h5.h>
 
+#ifdef __cplusplus
+static_assert(__is_same(fpos_t, long long), "GNU binary cookie type");
+static_assert(sizeof(fpos_t) == 8 && alignof(fpos_t) == alignof(long long), "GNU cookie ABI");
+#else
+_Static_assert(__builtin_types_compatible_p(fpos_t, long long), "GNU binary cookie type");
+_Static_assert(sizeof(fpos_t) == 8 && _Alignof(fpos_t) == _Alignof(long long), "GNU cookie ABI");
+#endif
+
 #ifdef LR_SDK_ROUTES
 // Keep SDK-owned spellings out of the standalone /nodefaultlib link.
 #ifdef LR_P3_LCONV
