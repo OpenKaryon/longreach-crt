@@ -3,6 +3,10 @@
 #define LONGREACH_PARAMETER_PRIVATE_H
 #include <longreach/base.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 __declspec(dllimport) int *__cdecl _errno(void);
 
 static inline int lr_bad_argument(int code)
@@ -14,4 +18,7 @@ static inline int lr_bad_argument(int code)
     return code;
 }
 
+#ifdef __cplusplus
+}
+#endif
 #endif

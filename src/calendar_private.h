@@ -3,6 +3,10 @@
 #define LONGREACH_CALENDAR_PRIVATE_H
 #include <longreach/time.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 struct lr_calendar_data {
     struct lr_tm calendar;
     char text[26];
@@ -21,4 +25,8 @@ static inline struct lr_tm *lr_borrow_calendar(void)
     struct lr_calendar_data *state = lr_thread_calendar();
     return state ? &state->calendar : 0;
 }
+
+#ifdef __cplusplus
+}
+#endif
 #endif

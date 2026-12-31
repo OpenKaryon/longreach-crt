@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: MIT
 #include <longreach/thread.h>
 #include "calendar_private.h"
+#include "owner.hpp"
 #include "tls_private.h"
 #include "thread_hooks.h"
 
-__declspec(dllimport) void *__cdecl malloc(lr_size_t);
-__declspec(dllimport) void __cdecl free(void *);
+extern "C" __declspec(dllimport) void *__cdecl malloc(lr_size_t);
+extern "C" __declspec(dllimport) void __cdecl free(void *);
 
-unsigned long lr_calendar_slot = LR_NO_SLOT;
+constinit unsigned long lr_calendar_slot = LR_NO_SLOT;
 
 static void release_record(unsigned long slot)
 {
-    struct lr_calendar_data *value = TlsGetValue(slot);
+    auto *value = static_cast<lr_calendar_data *>(TlsGetValue(slot));
     if (value && TlsSetValue(slot, 0)) {
         free(value->native_locale_cache);
         free(value);
@@ -27,26 +28,26 @@ static void __cdecl close_calendar(void)
     }
 }
 
-struct lr_calendar_data *lr_thread_calendar(void)
+lr_calendar_data *lr_thread_calendar(void)
 {
     unsigned long saved = GetLastError();
     unsigned long slot = lr_ensure_slot(&lr_calendar_slot);
     if (slot == LR_NO_SLOT)
         return 0;
-    struct lr_calendar_data *value = TlsGetValue(slot);
+    auto *value = static_cast<lr_calendar_data *>(TlsGetValue(slot));
     if (!value) {
         __atomic_store_n(&lr_calendar_cleanup, close_calendar, __ATOMIC_RELEASE);
-        value = malloc(sizeof(*value));
+        Owner<lr_calendar_data, free> pending(static_cast<lr_calendar_data *>(malloc(sizeof(*value))));
+        value = pending.get();
         if (!value)
-            return 0;
+            return nullptr;
         value->length_prefix = 0;
         value->unit_prefix = 0;
-        value->token_next = 0;
-        value->native_locale_cache = 0;
-        if (!TlsSetValue(slot, value)) {
-            free(value);
-            return 0;
-        }
+        value->token_next = nullptr;
+        value->native_locale_cache = nullptr;
+        if (!TlsSetValue(slot, value))
+            return nullptr;
+        value = pending.release();
     }
     SetLastError(saved);
     return value;
@@ -56,14 +57,14 @@ struct lr_calendar_data *lr_thread_calendar(void)
    cannot accidentally use an older, smaller per-thread allocation. */
 char **lr_token_cursor(void)
 {
-    struct lr_calendar_data *record = lr_thread_calendar();
+    lr_calendar_data *record = lr_thread_calendar();
     return record ? &record->token_next : 0;
 }
 
 /* A separate symbol prevents reuse of an older, smaller TLS record. */
 void **lr_native_locale_storage(void)
 {
-    struct lr_calendar_data *record = lr_thread_calendar();
+    lr_calendar_data *record = lr_thread_calendar();
     return record ? &record->native_locale_cache : 0;
 }
 
@@ -86,17 +87,17 @@ static void detach(enum lr_phase phase)
     SetLastError(saved);
 }
 
-void __cdecl lr_thread_detach(void)
+extern "C" void __cdecl lr_thread_detach(void)
 {
     detach(LR_DETACH_TLS);
 }
 
-void lr_discard_thread(void)
+extern "C" void lr_discard_thread(void)
 {
     detach(LR_DISCARD_TLS);
 }
 
-void __cdecl lr_thread_shutdown(void)
+extern "C" void __cdecl lr_thread_shutdown(void)
 {
     detach(LR_CLOSE_TLS);
 }

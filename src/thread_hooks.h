@@ -2,6 +2,10 @@
 #ifndef LONGREACH_THREAD_HOOKS_H
 #define LONGREACH_THREAD_HOOKS_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 enum lr_phase { LR_DESTROY_TLS, LR_DETACH_TLS, LR_DISCARD_TLS, LR_CLOSE_TLS };
 typedef void (*lr_cleanup_fn)(enum lr_phase);
 extern lr_cleanup_fn lr_tls_cleanup;
@@ -28,4 +32,7 @@ static inline void lr_notify_tls(enum lr_phase phase)
         cleanup(phase);
 }
 
+#ifdef __cplusplus
+}
+#endif
 #endif

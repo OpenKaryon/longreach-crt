@@ -3,9 +3,9 @@
 #include "import_private.h"
 #include "parameter_private.h"
 
-__declspec(dllimport) unsigned long *__cdecl __doserrno(void);
+extern "C" __declspec(dllimport) unsigned long *__cdecl __doserrno(void);
 
-int __cdecl _get_doserrno(unsigned long *value)
+extern "C" int __cdecl _get_doserrno(unsigned long *value)
 {
     if (!value)
         return lr_bad_argument(22);
@@ -13,7 +13,7 @@ int __cdecl _get_doserrno(unsigned long *value)
     return 0;
 }
 
-int __cdecl _set_doserrno(unsigned long value)
+extern "C" int __cdecl _set_doserrno(unsigned long value)
 {
     *__doserrno() = value;
     return 0;

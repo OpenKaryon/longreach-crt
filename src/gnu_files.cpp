@@ -7,7 +7,7 @@
 
 #if LR_FILE_TIME_BITS == 32
 /* The MinGW time32 profile uses the old unnumbered spellings for these
-   entry points. Other time32 import aliases live in compat_iat.c. */
+   entry points. Other time32 import aliases live in compat_iat.cpp. */
 LR_ALIAS(_wstat, _wstat32);
 LR_ALIAS(_wfindfirst, _wfindfirst32);
 LR_ALIAS(_wfindnext, _wfindnext32);
@@ -18,17 +18,17 @@ LR_ALIAS(_wfindnexti64, _wfindnext32i64);
 LR_ALIAS(_fstati64, _fstat32i64);
 LR_ALIAS(_wstati64, _wstat32i64);
 
-int __cdecl _utime(const char *path, struct lr_utimbuf32 *stamp)
+extern "C" int __cdecl _utime(const char *path, lr_utimbuf32 *stamp)
 {
     return _utime32(path, stamp);
 }
 
-int __cdecl _wutime(const lr_wchar_t *path, struct lr_utimbuf32 *stamp)
+extern "C" int __cdecl _wutime(const lr_wchar_t *path, lr_utimbuf32 *stamp)
 {
     return _wutime32(path, stamp);
 }
 
-int __cdecl _futime(int fd, struct lr_utimbuf32 *stamp)
+extern "C" int __cdecl _futime(int fd, lr_utimbuf32 *stamp)
 {
     return _futime32(fd, stamp);
 }
@@ -38,32 +38,32 @@ int __cdecl _futime(int fd, struct lr_utimbuf32 *stamp)
 /* Select plain stat by the caller's time width. The 64-bit offset
    profile instead references suffixed import pointers. */
 #if LR_FILE_TIME_BITS == 32
-int __cdecl stat(const char *path, struct lr_stat32 *record)
+extern "C" int __cdecl stat(const char *path, lr_stat32 *record)
 {
     return _stat32(path, record);
 }
 #else
-int __cdecl stat(const char *path, struct lr_stat64i32 *record)
+extern "C" int __cdecl stat(const char *path, lr_stat64i32 *record)
 {
     return _stat64i32(path, record);
 }
 #endif
 
-__declspec(dllimport) long __cdecl _lseek(int, long, int);
-int __cdecl fseek(void *, long, int);
-long __cdecl ftell(void *);
+extern "C" __declspec(dllimport) long __cdecl _lseek(int, long, int);
+extern "C" int __cdecl fseek(void *, long, int);
+extern "C" long __cdecl ftell(void *);
 
-long __cdecl lseek(int fd, long offset, int origin)
+extern "C" long __cdecl lseek(int fd, long offset, int origin)
 {
     return _lseek(fd, offset, origin);
 }
 
-int __cdecl fseeko(void *file, long offset, int origin)
+extern "C" int __cdecl fseeko(void *file, long offset, int origin)
 {
     return fseek(file, offset, origin);
 }
 
-long __cdecl ftello(void *file)
+extern "C" long __cdecl ftello(void *file)
 {
     return ftell(file);
 }

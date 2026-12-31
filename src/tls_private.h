@@ -2,6 +2,10 @@
 #ifndef LONGREACH_TLS_PRIVATE_H
 #define LONGREACH_TLS_PRIVATE_H
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define LR_NO_SLOT (~0UL)
 extern unsigned long lr_locale_slot;
 extern unsigned long lr_calendar_slot;
@@ -27,4 +31,7 @@ static inline unsigned long lr_ensure_slot(unsigned long *slot)
     return index;
 }
 
+#ifdef __cplusplus
+}
+#endif
 #endif

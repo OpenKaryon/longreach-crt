@@ -3,7 +3,7 @@
 #include "import_private.h"
 #include "parameter_private.h"
 
-int __cdecl _get_errno(int *value)
+extern "C" int __cdecl _get_errno(int *value)
 {
     if (!value)
         return lr_bad_argument(22);
@@ -11,7 +11,7 @@ int __cdecl _get_errno(int *value)
     return 0;
 }
 
-int __cdecl _set_errno(int value)
+extern "C" int __cdecl _set_errno(int value)
 {
     *_errno() = value;
     return 0;

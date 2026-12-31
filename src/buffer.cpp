@@ -2,10 +2,10 @@
 #include <longreach/memory.h>
 #include "parameter_private.h"
 
-__declspec(dllimport) void *__cdecl memmove(void *, const void *, lr_size_t);
-__declspec(dllimport) char *__cdecl strerror(int);
+extern "C" __declspec(dllimport) void *__cdecl memmove(void *, const void *, lr_size_t);
+extern "C" __declspec(dllimport) char *__cdecl strerror(int);
 
-int __cdecl memmove_s(void *out, lr_size_t capacity, const void *input, lr_size_t bytes)
+extern "C" int __cdecl memmove_s(void *out, lr_size_t capacity, const void *input, lr_size_t bytes)
 {
     if (!bytes)
         return 0;
@@ -17,7 +17,7 @@ int __cdecl memmove_s(void *out, lr_size_t capacity, const void *input, lr_size_
     return 0;
 }
 
-int __cdecl strerror_s(char *out, lr_size_t capacity, int code)
+extern "C" int __cdecl strerror_s(char *out, lr_size_t capacity, int code)
 {
     if (!out || !capacity)
         return lr_bad_argument(22);

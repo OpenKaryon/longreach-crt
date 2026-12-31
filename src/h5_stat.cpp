@@ -8,7 +8,7 @@
 
 /* MinGW callers can request this 36-byte interface by direct call.
    The separate __imp___stat pointer already targets _stat32. */
-int __cdecl _stat(const char *path, struct lr_stat32 *status)
+extern "C" int __cdecl _stat(const char *path, lr_stat32 *status)
 {
     return _stat32(path, status);
 }
