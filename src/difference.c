@@ -4,11 +4,12 @@
 
 double __cdecl _difftime64(lr_time64_t end, lr_time64_t start)
 {
-    if (end <= 0 || start <= 0) {
+    if (end < 0 || start < 0) {
         lr_bad_argument(22);
         return 0.0;
     }
-    /* Two positive signed times have a representable signed difference.
+    /* The Unix epoch is valid in the system difftime and GNU callers.
+       Two nonnegative signed times have a representable signed difference.
        Preserve single seconds by subtracting before conversion. */
     return (double)(end - start);
 }

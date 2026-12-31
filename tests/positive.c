@@ -19,6 +19,8 @@ OS lr_size_t __cdecl fread(void *, lr_size_t, lr_size_t, void *);
 OS int __cdecl fseeko64(void *, long long, int);
 OS long long __cdecl _ftelli64(void *);
 OS int __cdecl _gmtime64_s(struct lr_tm *, const lr_time64_t *);
+OS double __cdecl _difftime32(lr_time32_t, lr_time32_t);
+OS double __cdecl _difftime64(lr_time64_t, lr_time64_t);
 OS struct lr_tm *__cdecl _gmtime64(const lr_time64_t *);
 OS void __cdecl _lock_file(void *);
 OS void __cdecl _unlock_file(void *);
@@ -43,6 +45,11 @@ static int positive(void)
     if (value != 25.75 || *end || scanned != 2 || number != 42 || pointer != (void *)32)
         return 3;
     const lr_time64_t seconds = 946684800;
+    if (_difftime32(100, 0) != 100 || _difftime32(0, 100) != -100 ||
+        _difftime64(100, 0) != 100 || _difftime64(0, 100) != -100 ||
+        _difftime32(0, 0) != 0 || _difftime64(0, 0) != 0 ||
+        _difftime64(9007199254740993LL, 9007199254740992LL) != 1)
+        return 11;
     struct lr_tm calendar;
     if (_gmtime64_s(&calendar, &seconds) || calendar.tm_year != 100 || calendar.tm_mon ||
         calendar.tm_mday != 1 || calendar.tm_wday != 6 || !_gmtime64(&seconds))
