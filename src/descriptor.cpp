@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "path_variant.h"
+#ifdef LR_P3_LCONV
+#include "import_private.h"
+#endif
 
 extern "C" __declspec(dllimport) unsigned long __stdcall GetFileType(void *);
 extern "C" __declspec(dllimport) int __stdcall GetFileSizeEx(void *, long long *);
@@ -49,3 +52,7 @@ extern "C" int __cdecl _fstat64i32(int fd, lr_stat64i32 *out)
 {
     return lr_status_as<_fstat64, lr_project64i32>(fd, out);
 }
+
+#ifdef LR_P3_LCONV
+LR_BIND(_fstat64i32);
+#endif

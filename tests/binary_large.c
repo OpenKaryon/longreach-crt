@@ -80,10 +80,10 @@ OS int __cdecl _fileno(void *);
 DECLARE_STATUS(32);
 DECLARE_STATUS(32i64);
 #ifdef LR_P3_LCONV
-/* MinGW 13's _wstat declaration uses the import slot. */
-int __cdecl _stat64i32(const char *, struct lr_stat64i32 *);
+/* MinGW 13 uses import slots for all three spellings. */
+OS int __cdecl _stat64i32(const char *, struct lr_stat64i32 *);
 OS int __cdecl _wstat64i32(const lr_wchar_t *, struct lr_stat64i32 *);
-int __cdecl _fstat64i32(int, struct lr_stat64i32 *);
+OS int __cdecl _fstat64i32(int, struct lr_stat64i32 *);
 #else
 DECLARE_STATUS(64i32);
 #endif

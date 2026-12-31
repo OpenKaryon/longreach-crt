@@ -109,7 +109,7 @@ def check_abi(name, defined, references, frame, work, members):
     Keep the host stack probe separate from system imports.
     """
     contract = json.loads((ROOT / "tests/abi.json").read_text())["targets"][name]
-    # Require the MinGW 13 slot and verify every pre-existing name against
+    # Require the added direct and import names and check old names against
     # the unchanged C baseline, including the original per-object owners.
     added = contract.get("additional_definitions", {})
     original = list(defined)

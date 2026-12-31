@@ -3,6 +3,8 @@
   "targets": {
     "win7-x64-mingw13": {
       "additional_definitions": {
+        "__imp__fstat64i32": "descriptor.obj",
+        "__imp__stat64i32": "narrow_status.obj",
         "__imp__wstat64i32": "pathstat.obj",
         "__imp_getwc": "stdio_wchar.obj",
         "__imp_putwc": "stdio_wchar.obj",

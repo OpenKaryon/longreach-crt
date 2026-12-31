@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "owner.hpp"
 #include "path_variant.h"
+#ifdef LR_P3_LCONV
+#include "import_private.h"
+#endif
 
 static int narrow(const char *path, unsigned cp, lr_stat64 *out)
 {
@@ -32,3 +35,7 @@ extern "C" int __cdecl _stat64i32(const char *path, lr_stat64i32 *out)
 {
     return lr_status_as<_stat64, lr_project64i32>(path, out);
 }
+
+#ifdef LR_P3_LCONV
+LR_BIND(_stat64i32);
+#endif
