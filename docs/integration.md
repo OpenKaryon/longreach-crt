@@ -30,6 +30,11 @@ disk descriptor offset and enables the 64-bit counter. The caller must know
 the mode it used to open the FILE. No private CRT fields are inspected.
 Keep all subsequent cursor changes in that image's adapted operations.
 Native formatting does not share the adapter's lock.
+Calls and address-taken uses of getwc and putwc must resolve to the
+same adapter as fgetwc and fputwc. Ordinary MinGW macro calls alone
+cannot establish this. After successful pushback at zero, consume the
+pushed data or rewind before querying the position. The adapter tracks
+bytes returned before the start separately from the disk position.
 Release borrowed views with lr_stream_forget before native close.
 
 For binary wide lines containing the code unit 0xffff, use the explicit
@@ -41,7 +46,8 @@ return convention in both modes.
 Include longreach/h5.h alone for the detach and shutdown declarations.
 Keep longreach/locale.h separate from native headers that declare the
 same C names using a different _locale_t. The MinGW 13 profile supplies
-the _wstat64i32 import slot as well as the direct function.
+direct and imported _stat64i32, _wstat64i32 and _fstat64i32. Keep
+the three status calls on the same kit and check their map entries.
 
 Call lr_thread_detach on each participating worker after its last use of
 this image, including host TLS destructors that call into it. Restore
@@ -111,10 +117,15 @@ the format set and input are decoded using the explicit character locale.
 The field width limits UTF-16 output units and %n counts input bytes.
 
 A three-letter TZ label with no offset uses zero bias, including UTC and
-GMT. Use an explicit offset for zones such as PST8. The optional daylight
-label selects the recurring post-2007 US transition rule. The host owns
-process-wide environment changes. No historical time-zone database is
-included.
+GMT. Use an explicit offset for zones such as PST8. A signed offset
+can include minutes and seconds. Positive offsets are west of UTC.
+After the offset, three daylight letters select the recurring post-2007
+US transition rule. Remaining characters are ignored. In particular,
+EST5EDT4 and EST5EDT,M3.2.0,M11.1.0 select the same rule as EST5EDT.
+There is no POSIX rule interpreter or historical time-zone database.
+An absent, malformed or oversized value (32 or more UTF-16 units)
+selects the Windows zone, with PST8PDT as the last resort if the
+Windows query fails. The host owns process-wide environment changes.
 
 ## Epoch and directory records
 
@@ -128,5 +139,14 @@ to retain the full date. This rule applies to search records only.
 Default narrow searches take the spelling returned by the Windows ANSI
 file APIs. The OS may return a lossy name, including question marks.
 Never use such a spelling to identify or reopen a file unambiguously.
-Use the wide search and wide file APIs for lossless names. Explicit LR
-non-ACP code pages continue to use the separate conversion path.
+Use the wide search and wide file APIs for lossless names. With an
+explicit LR code page different from the system ANSI page, Windows
+converts the wide result and supplies the code page's default character
+for unrepresentable characters. This lets enumeration continue. The
+fixed byte buffer must still hold the converted name and terminator.
+A conversion failure or insufficient space is distinct from ENOENT.
+
+For a missing file, a path status call reports ENOENT and the Windows
+lookup error in _doserrno. A search miss and normal end of enumeration
+report ENOENT without overwriting _doserrno. Do not rely on the same
+mapping for untested network or device errors.

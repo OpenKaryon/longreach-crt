@@ -131,6 +131,22 @@ by LC_ALL and LC_CTYPE. Unsupported categories do not count as coverage.
 The mixed English/Russian and Russian/German views remain mandatory.
 An unsupported native name must not silently select an LR C locale.
 
+## Existing MinGW toolchains
+
+Run this optional check once per profile with the corresponding target
+Clang driver. Supply an existing MinGW 5 XP or MinGW 13 Windows 7
+sysroot via the driver. Use a fresh kit from the same revision.
+
+    python3 -B tools/check_mingw.py /output --target xp-x86 \
+        --driver /path/to/i686-w64-mingw32-clang
+
+For xp-x64 and win7-x64-mingw13 use the matching x86_64 driver.
+The check compiles C and C++ with actual host declarations, verifies
+the file and locale tags and links without default libraries. The map
+must attribute the seven references to Longreach archives. The driver
+and its headers remain external. The ordinary GitHub build uses
+freestanding headers and does not include these SDKs.
+
 ## Continuous integration
 
 The [workflow](https://github.com/OpenKaryon/longreach-crt/actions/workflows/source-checks.yml)

@@ -1,5 +1,38 @@
 # Candidate verification
 
+## Follow-up to cb5a891
+
+The reference packages were rebuilt from the cf7b80c Git snapshot at
+/project with Linux LLVM 21.1.8. The 63 installed files, including all
+three manifests, and three optional packages matched the working build.
+All 30 functional programs matched byte for byte. Of the 21 libraries
+only longreach-consumer.lib and longreach-stdio-iat.lib changed for each
+profile relative to cb5a891. The OS imports, stack probes, installed
+headers, ABI tags and link order are unchanged.
+
+| Target | Objects | External definitions | libraries.json SHA-256 |
+| --- | ---: | ---: | --- |
+| xp-x86 | 58 | 348 | `b41ddafc54e4c1fbe9aef285c623350c7677ccb4bf4699ba258c7f0808b970ae` |
+| xp-x64 | 56 | 335 | `2f7e2f45520df4564a646d275d6f8fad7dca5f67174036763bf92243b2c35cc2` |
+| win7-x64-mingw13 | 57 | 340 | `84900d4ed60cadeaeba139c7ddaaa1b5d203380e5d1175a04691c7a1dfcedd82` |
+
+Direct and imported getwc and putwc belong to stdio_wchar.obj. Only
+MinGW 13 adds _stat64i32 and _fstat64i32 import slots in narrow_status.obj
+and descriptor.obj. The new internal pathstat.obj reference goes to the
+existing _set_doserrno. The baseline symbol checks account for each
+addition by name and object. All six C and C++ clients with actual MinGW
+5 or 13 headers linked and passed the provider checks for seven symbols
+each. See [the reproduction steps](reproduction.md#existing-mingw-toolchains).
+
+On Windows 11 the ten functional programs passed on each profile.
+The system declined the optional full UTF-8 selection in each run.
+Separate comparison programs checked both library versions and system
+msvcrt.dll. They reproduced the difference between status and search
+errors, the daylight suffix behavior, substitution during enumeration,
+the untracked wide function addresses and the loss of tracking after
+pushback at offset zero. The internal wide scanset probe now consumes
+two UTF-16 units for a supplementary character and rejects its inverse.
+
 ## Compatibility fixes following 2803907
 
 Linux LLVM 21.1.8 produced these kits at /project. The MinGW 13 import

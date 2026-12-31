@@ -1,5 +1,21 @@
 # Review dispositions for the compact layer
 
+## Review of cb5a891
+
+| # | Finding | Resolution and evidence |
+| --- | --- | --- |
+| 1 | Scalar lconv comparison | The old test indexed beyond a single char member. Compare the eight members by name. This was a test defect. |
+| 2 | Explicit narrow search | A substitution produced EILSEQ on the first or a later match. Preserve the Windows conversion result. Test an isolated match, a three-entry scan and the exact wide name. |
+| 3 | UTF-16 scansets | Decode both sides of wide-to-narrow matches as scalars. Exercise a supplementary pair, an inverted set, a descending range, width and %n. The public narrow entry also checks UTF-8 and CP932. |
+| 4 | Wide function addresses | MinGW expands plain calls but references getwc and putwc when their addresses are taken. Supply both direct and imported forms and check the position after each operation. |
+| 5 | TZ suffix | Recognize the daylight label prefix. Compare winter and summer conversions and round trips. Explicit transition dates remain unsupported. |
+| 6 | Incomplete include flag | Reject empty or split -I in a manifest. The generator always emits the joined form. |
+| 7 | File errors | A failed path lookup left stale _doserrno. Publish the OS error on path failure. Missing and long search patterns matched the system on Windows 11. Keep existing mappings for unconfirmed cases. |
+| 8 | Pushback at zero | Track pushback separately and reset it on seek or rewind. Check consumption, discard and subsequent large positions. |
+| 9 | Real MinGW headers | The optional check_mingw.py test compiles C and C++ and inspects linked providers. It exposed two additional MinGW 13 import slots for _stat64i32 and _fstat64i32. |
+| 10 | Alternate timezone storage | Three unreferenced const slots had internal linkage. Require external linkage and inspect their COFF names separately. The alternative object stays outside every kit. |
+| 11 | Earlier libc++ failure | Record the consumer's corrected bridge result below. Current SDK qualification is separate. |
+
 ## Review of 2803907
 
 | Finding | Disposition |
@@ -116,12 +132,13 @@ the two selected AMD64 unwind checks, and 24 ordinary host functional runs.
 A failed check gets one repeat after its identified correction. No new
 feature ideas or additional client profiles enter this correction.
 
-An independent early bridge probe using retained libc++ exits with an
-access violation on both AMD64 profiles. The consumer localized the read
-to a MinGW ctype inline macro that treats the four-byte LR locale key as
-a native _locale_t structure. This is an open SDK integration blocker.
-Retained compiled inline bodies must be rebuilt with a consistent bridge;
-disabling header macros cannot repair an existing object archive.
+An early experiment with retained libc++ objects failed on both AMD64
+profiles. A MinGW ctype macro read the four-byte LR locale key as a native
+_locale_t structure. The consumer rebuilt the affected translation units
+with a consistent ctype bridge and reported no repeat of the access
+violation on the three profiles with 93bb92d on Windows 11. The separate
+filebuf CRLF observation was outside that fix. Rebuild any objects that
+still embed the old macro. This historical result cannot qualify a new SDK.
 
 A read-only symbol audit of all three kits confirms direct and IAT
 providers for _isctype_l, _tolower_l, _toupper_l, nine supplied wide
