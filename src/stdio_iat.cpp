@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 #include "stdio_private.h"
 
-__declspec(dllimport) int __cdecl lr_os_fflush(void *);
-__declspec(dllimport) int __cdecl lr_os_fclose(void *);
+extern "C" __declspec(dllimport) int __cdecl lr_os_fflush(void *);
+extern "C" __declspec(dllimport) int __cdecl lr_os_fclose(void *);
 
 /* The void interface cannot report a failed acquisition to the caller.
    Never let the next operation proceed under a false assumption of ownership. */
-void __cdecl _lock_file(void *file)
+extern "C" void __cdecl _lock_file(void *file)
 {
     if (!acquire(file))
         abort();
 }
 
-void __cdecl _unlock_file(void *file)
+extern "C" void __cdecl _unlock_file(void *file)
 {
     lr_stream *s = lr_stream_view(file);
     if (!s)
@@ -20,19 +20,19 @@ void __cdecl _unlock_file(void *file)
     release(s);
 }
 
-lr_size_t __cdecl fread(void *dest, lr_size_t size, lr_size_t count, void *file)
+extern "C" lr_size_t __cdecl fread(void *dest, lr_size_t size, lr_size_t count, void *file)
 {
     lr_stream *s = lr_stream_view(file);
     return s ? lr_fread(dest, size, count, s) : 0;
 }
 
-lr_size_t __cdecl fwrite(const void *src, lr_size_t size, lr_size_t count, void *file)
+extern "C" lr_size_t __cdecl fwrite(const void *src, lr_size_t size, lr_size_t count, void *file)
 {
     lr_stream *s = lr_stream_view(file);
     return s ? lr_fwrite(src, size, count, s) : 0;
 }
 
-int __cdecl fflush(void *file)
+extern "C" int __cdecl fflush(void *file)
 {
     if (!file)
         return lr_os_fflush(0);
@@ -40,13 +40,13 @@ int __cdecl fflush(void *file)
     return s ? lr_fflush(s) : -1;
 }
 
-int __cdecl fseek(void *file, long offset, int origin)
+extern "C" int __cdecl fseek(void *file, long offset, int origin)
 {
     lr_stream *s = lr_stream_view(file);
     return s ? lr_fseek(s, offset, origin) : -1;
 }
 
-long __cdecl ftell(void *file)
+extern "C" long __cdecl ftell(void *file)
 {
     lr_stream *s = acquire(file);
     if (!s)
@@ -60,29 +60,29 @@ long __cdecl ftell(void *file)
     return (long)pos;
 }
 
-int __cdecl _fseeki64(void *file, long long offset, int origin)
+extern "C" int __cdecl _fseeki64(void *file, long long offset, int origin)
 {
     lr_stream *s = lr_stream_view(file);
     return s ? lr_fseeki64(s, offset, origin) : -1;
 }
 
-long long __cdecl _ftelli64(void *file)
+extern "C" long long __cdecl _ftelli64(void *file)
 {
     lr_stream *s = lr_stream_view(file);
     return s ? lr_ftelli64(s) : -1;
 }
 
-int __cdecl fseeko64(void *file, long long offset, int origin)
+extern "C" int __cdecl fseeko64(void *file, long long offset, int origin)
 {
     return _fseeki64(file, offset, origin);
 }
 
-long long __cdecl ftello64(void *file)
+extern "C" long long __cdecl ftello64(void *file)
 {
     return _ftelli64(file);
 }
 
-int __cdecl fclose(void *file)
+extern "C" int __cdecl fclose(void *file)
 {
     /* The caller has already joined all users of the stream. */
     lr_stream_forget(file);

@@ -3,6 +3,11 @@
 #define LONGREACH_STDIO_PRIVATE_H
 #include "stream_private.h"
 #include "import_private.h"
+#include "owner.hpp"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 __declspec(dllimport) __declspec(noreturn) void __cdecl abort(void);
 __declspec(dllimport) int *__cdecl _errno(void);
@@ -26,4 +31,8 @@ static inline void release(lr_stream *s)
         abort();
 }
 
+#ifdef __cplusplus
+}
+using FileLock = Owner<lr_stream, release>;
+#endif
 #endif

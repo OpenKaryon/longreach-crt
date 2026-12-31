@@ -1,38 +1,38 @@
 // SPDX-License-Identifier: MIT
 #include "stdio_private.h"
 
-__declspec(dllimport) int __cdecl lr_os_feof(void *);
-__declspec(dllimport) int __cdecl lr_os_ferror(void *);
-__declspec(dllimport) void __cdecl lr_os_clearerr(void *);
+extern "C" __declspec(dllimport) int __cdecl lr_os_feof(void *);
+extern "C" __declspec(dllimport) int __cdecl lr_os_ferror(void *);
+extern "C" __declspec(dllimport) void __cdecl lr_os_clearerr(void *);
 
-int __cdecl feof(void *file)
+extern "C" int __cdecl feof(void *file)
 {
-    lr_stream *s = acquire(file);
+    FileLock lock(acquire(file));
+    auto *s = lock.get();
     if (!s)
         return 0;
     int eof = lr_os_feof(file);
-    release(s);
     return eof;
 }
 
-int __cdecl ferror(void *file)
+extern "C" int __cdecl ferror(void *file)
 {
-    lr_stream *s = acquire(file);
+    FileLock lock(acquire(file));
+    auto *s = lock.get();
     if (!s)
         return 1;
     int error = lr_os_ferror(file);
-    release(s);
     return error;
 }
 
-void __cdecl clearerr(void *file)
+extern "C" void __cdecl clearerr(void *file)
 {
     _lock_file(file);
     lr_os_clearerr(file);
     _unlock_file(file);
 }
 
-void __cdecl setbuf(void *file, char *buffer)
+extern "C" void __cdecl setbuf(void *file, char *buffer)
 {
     _lock_file(file);
     /* The caller retains the buffer through fclose. This interface
@@ -42,13 +42,13 @@ void __cdecl setbuf(void *file, char *buffer)
     _unlock_file(file);
 }
 
-int __cdecl setvbuf(void *file, char *buffer, int mode, lr_size_t size)
+extern "C" int __cdecl setvbuf(void *file, char *buffer, int mode, lr_size_t size)
 {
-    lr_stream *s = acquire(file);
+    FileLock lock(acquire(file));
+    auto *s = lock.get();
     if (!s)
         return -1;
     int rc = lr_os_setvbuf(file, buffer, mode, size);
-    release(s);
     return rc;
 }
 

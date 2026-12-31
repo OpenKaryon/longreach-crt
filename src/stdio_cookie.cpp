@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: MIT
 #include "stdio_private.h"
 
-__declspec(dllimport) int __cdecl lr_os_fgetpos(void *, long long *);
-__declspec(dllimport) int __cdecl lr_os_fsetpos(void *, const long long *);
-__declspec(dllimport) void __cdecl lr_os_rewind(void *);
+extern "C" __declspec(dllimport) int __cdecl lr_os_fgetpos(void *, long long *);
+extern "C" __declspec(dllimport) int __cdecl lr_os_fsetpos(void *, const long long *);
+extern "C" __declspec(dllimport) void __cdecl lr_os_rewind(void *);
 
 /* Keep native cookies opaque on ordinary streams. An explicit binary
    seek selects Longreach's own 64-bit position contract for this FILE. */
-int __cdecl fgetpos(void *file, long long *cookie)
+extern "C" int __cdecl fgetpos(void *file, long long *cookie)
 {
     if (!file || !cookie) {
         *_errno() = 22;
         return -1;
     }
-    lr_stream *s = acquire(file);
+    FileLock lock(acquire(file));
+    auto *s = lock.get();
     if (!s)
         return -1;
     int result = 0;
@@ -21,35 +22,34 @@ int __cdecl fgetpos(void *file, long long *cookie)
         result = lr_os_fgetpos(file, cookie);
     else
         *cookie = s->position;
-    release(s);
     return result;
 }
 
-int __cdecl fsetpos(void *file, const long long *cookie)
+extern "C" int __cdecl fsetpos(void *file, const long long *cookie)
 {
     if (!file || !cookie) {
         *_errno() = 22;
         return -1;
     }
-    lr_stream *s = acquire(file);
+    FileLock lock(acquire(file));
+    auto *s = lock.get();
     if (!s)
         return -1;
     int result = s->position < 0 ? lr_os_fsetpos(file, cookie)
                                 : lr_seek_binary_locked(s, file, *cookie, 0);
-    release(s);
     return result;
 }
 
-void __cdecl rewind(void *file)
+extern "C" void __cdecl rewind(void *file)
 {
-    lr_stream *s = acquire(file);
+    FileLock lock(acquire(file));
+    auto *s = lock.get();
     if (!s)
         return;
     lr_os_rewind(file);
     s->read_end = -1;
     if (s->position >= 0)
         s->position = lr_os_ftell(file) == 0 ? 0 : -1;
-    release(s);
 }
 
 LR_BIND(fgetpos);

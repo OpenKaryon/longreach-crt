@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /* Character and line templates for the narrow and wide members.
    Count bytes only for a tracked binary cursor. */
-__declspec(dllimport) int __cdecl lr_os_ferror(void *);
-__declspec(dllimport) int __cdecl lr_os_feof(void *);
+extern "C" __declspec(dllimport) int __cdecl lr_os_ferror(void *);
+extern "C" __declspec(dllimport) int __cdecl lr_os_feof(void *);
 
-__declspec(dllimport) int __cdecl _fileno(void *);
-__declspec(dllimport) long long __cdecl _lseeki64(int, long long, int);
+extern "C" __declspec(dllimport) int __cdecl _fileno(void *);
+extern "C" __declspec(dllimport) long long __cdecl _lseeki64(int, long long, int);
 
 static inline void finish_input(lr_stream *s, int wide)
 {
@@ -31,50 +31,51 @@ static inline void finish_input(lr_stream *s, int wide)
     *_errno() = saved;
 }
 
-#define CHARACTER(name, result, args, call, failure, bytes, input) \
-    result __cdecl name args \
-    { \
-        lr_stream *s = acquire(file); \
-        if (!s) \
-            return failure; \
-        result value = lr_os_##name call; \
-        if (value != failure) \
-            lr_stream_advance(s, bytes, input); \
-        else if ((input) && (bytes) > 0) \
-            finish_input(s, (bytes) == 2); \
-        release(s); \
-        return value; \
-    }
+template<int Bytes, bool Input, auto Failure, auto Operation, class... Args>
+static auto character(void *file, Args... args) -> decltype(Operation(args..., file))
+{
+    FileLock lock(acquire(file));
+    auto *s = lock.get();
+    if (!s)
+        return Failure;
+    auto value = Operation(args..., file);
+    if (value != Failure)
+        lr_stream_advance(s, Bytes, Input);
+    else if constexpr (Input && Bytes > 0)
+        finish_input(s, Bytes == 2);
+    return value;
+}
 
-#define LINE(name, unit, get, failure) \
-    unit *__cdecl name(unit *out, int count, void *file) \
-    { \
-        if (!out || count <= 0) { \
-            *_errno() = 22; \
-            return 0; \
-        } \
-        lr_stream *s = acquire(file); \
-        if (!s) \
-            return 0; \
-        int n = 0, ok = 1, drained = 0; \
-        while (n < count - 1) { \
-            int ch = get(file); \
-            if (ch == failure && !(sizeof(unit) == 2 && s->position >= 0 && \
-                                   !lr_os_feof(file) && !lr_os_ferror(file))) { \
-                drained = 1; \
-                ok = n && !lr_os_ferror(file); \
-                break; \
-            } \
-            out[n++] = (unit)ch; \
-            if (ch == '\n') \
-                break; \
-        } \
-        if (ok) \
-            out[n] = 0; \
-        if (count > 1) \
-            lr_stream_advance(s, n * (long long)sizeof(unit), !drained); \
-        if (drained && sizeof(unit) == 2) \
-            finish_input(s, 1); \
-        release(s); \
-        return ok ? out : 0; \
+template<auto Get, int Failure, class Unit>
+static Unit *line(Unit *out, int count, void *file)
+{
+    if (!out || count <= 0) {
+        *_errno() = 22;
+        return nullptr;
     }
+    FileLock lock(acquire(file));
+    auto *s = lock.get();
+    if (!s)
+        return nullptr;
+    int n = 0;
+    bool ok = true, drained = false;
+    while (n < count - 1) {
+        const int ch = Get(file);
+        if (ch == Failure && !(sizeof(Unit) == 2 && s->position >= 0 &&
+                               !lr_os_feof(file) && !lr_os_ferror(file))) {
+            drained = true;
+            ok = n && !lr_os_ferror(file);
+            break;
+        }
+        out[n++] = static_cast<Unit>(ch);
+        if (ch == '\n')
+            break;
+    }
+    if (ok)
+        out[n] = 0;
+    if (count > 1)
+        lr_stream_advance(s, n * static_cast<long long>(sizeof(Unit)), !drained);
+    if (drained && sizeof(Unit) == 2)
+        finish_input(s, true);
+    return ok ? out : nullptr;
+}
