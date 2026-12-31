@@ -10,7 +10,7 @@ import shutil
 import tempfile
 
 from abi import ConsumerProfile
-from compiler import ROOT, digest, invoke, installed_cflags, symbols
+from compiler import ROOT, digest, invoke, installed_cflags, implementation_flags, symbols
 from config import targets
 from inspect_coff import inspect
 
@@ -29,6 +29,12 @@ def build(output, name, spec, security=False):
         # Inspect calls compiled from the installed public declarations.
         calls = {"_strcoll_l", "_wcscoll_l", "_strxfrm_l", "_wcsxfrm_l", "_sscanf_l", "_iswctype_l"}
         prefix = "_" if spec["bits"] == 32 else ""
+        # Check the alternative source branch without packaging its storage.
+        invoke(work, "clang", *implementation_flags(flags), "-idirafter", ROOT / "include",
+               ROOT / "src/timezone.cpp", "-o", "legacy-zone.obj")
+        slots = {"__imp_" + prefix + label for label in ("timezone", "daylight", "tzname")}
+        if not slots <= symbols(work, "--defined-only", ["legacy-zone.obj"]):
+            raise ValueError(("missing legacy timezone aliases", name))
         for language in ("c", "c++"):
             mode = ["-x", language, "-std=" + ("c11" if language == "c" else "c++17")]
             base = [f for f in flags if f != "-std=c11"] + mode

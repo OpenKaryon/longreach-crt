@@ -47,6 +47,27 @@ static int calendar(void)
     if (!west || !matches(asctime(west), "Wed Dec 31 16:00:00 1969\n") ||
         _mktime64(west) != 0) return 5;
 
+    static const struct {
+        const lr_wchar_t *tz;
+        int winter, summer, minute, second, daylight;
+    } zones[] = {
+        {L"EST5EDT,M3.2.0,M11.1.0", 7, 8, 0, 0, 1},
+        {L"EST5EDT4", 7, 8, 0, 0, 1}, {L"CET-1CEST", 13, 14, 0, 0, 1},
+        {L"XXX-5:30", 17, 17, 30, 0, 0}, {L"XXX-5:30:12", 17, 17, 30, 12, 0},
+        {L"XXX3:15", 8, 8, 45, 0, 0}
+    };
+    const lr_time64_t noon[] = {1704110400, 1719835200}; /* January and July 2024 */
+    for (unsigned i = 0; i < sizeof(zones) / sizeof(*zones); ++i) {
+        if (!SetEnvironmentVariableW(L"TZ", zones[i].tz)) return 51;
+        for (int j = 0; j < 2; ++j) {
+            struct lr_tm *t = _localtime64(&noon[j]);
+            if (!t || t->tm_hour != (j ? zones[i].summer : zones[i].winter) ||
+                t->tm_min != zones[i].minute || t->tm_sec != zones[i].second ||
+                t->tm_isdst != (j && zones[i].daylight)) return 52 + (int)i;
+            struct lr_tm copy = *t;
+            if (_mktime64(&copy) != noon[j] || _mktime32(&copy) != noon[j]) return 59;
+        }
+    }
     if (!SetEnvironmentVariableW(L"TZ", L"PST8PDT")) return 6;
     static const struct {
         lr_time64_t seconds;

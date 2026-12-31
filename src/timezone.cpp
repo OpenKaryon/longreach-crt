@@ -24,9 +24,9 @@ LR_BIND(_tzname);
 LR_BIND(_daylight);
 LR_BIND(_dstbias);
 /* Both spellings import the same storage, including the two-element array. */
-long *const legacy_zone __asm__(LR_COFF_IMPORT "timezone") = &_timezone;
-int *const legacy_daylight __asm__(LR_COFF_IMPORT "daylight") = &_daylight;
-char *(*const legacy_names)[2] __asm__(LR_COFF_IMPORT "tzname") = &_tzname;
+LR_SLOT_LINKAGE long *const legacy_zone __asm__(LR_COFF_IMPORT "timezone") = &_timezone;
+LR_SLOT_LINKAGE int *const legacy_daylight __asm__(LR_COFF_IMPORT "daylight") = &_daylight;
+LR_SLOT_LINKAGE char *(*const legacy_names)[2] __asm__(LR_COFF_IMPORT "tzname") = &_tzname;
 
 static lr_zone_rule active;
 static unsigned char busy;
@@ -94,7 +94,9 @@ static int parse(const lr_wchar_t *p, lr_zone_rule *rule)
     zone->bias = sign * (60 * h + m);
     rule->seconds = sign * s;
     if (*p) {
-        if (!label(&p, zone->daylight_name) || *p)
+        // MSVCRT consumes the daylight label without interpreting a
+        // following offset, longer name or POSIX transition suffix.
+        if (!label(&p, zone->daylight_name))
             return 0;
         /* Recurring US rule since 2007, Sunday is weekday zero. */
         zone->daylight = lr_system_time{0, 3, 0, 2, 2, 0, 0, 0};
