@@ -3,6 +3,8 @@
 #include "encoding_private.h"
 #include "parameter_private.h"
 
+__declspec(dllimport) int __cdecl lr_os_wctomb(char *, lr_wchar_t);
+
 __declspec(dllimport) int __stdcall WideCharToMultiByte(
     unsigned, unsigned long, const lr_wchar_t *, int, char *, int, const char *, int *);
 
@@ -46,16 +48,18 @@ int __cdecl wcrtomb_s(lr_size_t *written, char *out, lr_size_t capacity,
         *written = 1;
         return 0;
     }
-    unsigned cp = lr_current_ctype()->cp;
-    char bytes[4];
-    unsigned count = lr_encode_scalar(cp, unit, bytes);
-    if (!count) {
+    /* This implicit conversion follows the host's LC_CTYPE, including
+       its best-fit rules. The supported Windows encodings are stateless.
+       Stage one unit before touching a possibly smaller caller buffer. */
+    char bytes[16];
+    int count = lr_os_wctomb(bytes, unit);
+    if (count <= 0) {
         *_errno() = 42;
         return 42;
     }
     if ((lr_size_t)count > capacity)
         return lr_bad_argument(34);
-    for (unsigned i = 0; i < count; ++i)
+    for (int i = 0; i < count; ++i)
         out[i] = bytes[i];
     *written = (lr_size_t)count;
     return 0;

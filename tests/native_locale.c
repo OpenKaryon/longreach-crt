@@ -10,6 +10,7 @@ OS __declspec(noreturn) void __cdecl exit(int);
 OS int __cdecl puts(const char *);
 OS int *__cdecl _errno(void);
 OS char *__cdecl native_setlocale(int, const char *);
+OS int __cdecl wcrtomb_s(lr_size_t *, char *, lr_size_t, lr_wchar_t, void *);
 OS int __cdecl native_snprintf(char *, lr_size_t, const char *, ...);
 OS int __stdcall MultiByteToWideChar(unsigned, unsigned long, const char *, int, lr_wchar_t *, int);
 OS struct lr_tm *__cdecl _gmtime64(const lr_time64_t *);
@@ -31,6 +32,25 @@ static int equal(const char *a, const char *b)
 {
     while (*a && *a == *b) { ++a; ++b; }
     return *a == *b;
+}
+
+static int implicit_conversion(void)
+{
+    char bytes[4];
+    lr_size_t n;
+    int state = 0;
+    if (!native_setlocale(LR_LC_CTYPE, "Russian_Russia.1251") ||
+        wcrtomb_s(&n, bytes, sizeof(bytes), 0x0410, &state) ||
+        n != 1 || (unsigned char)bytes[0] != 0xc0)
+        return 40;
+    if (native_setlocale(LR_LC_CTYPE, "Japanese_Japan.932") &&
+        (wcrtomb_s(&n, bytes, sizeof(bytes), 0x65e5, &state) ||
+         n != 2 || (unsigned char)bytes[0] != 0x93 || (unsigned char)bytes[1] != 0xfa))
+        return 41;
+    if (!native_setlocale(LR_LC_CTYPE, "C") ||
+        wcrtomb_s(&n, bytes, sizeof(bytes), 'A', &state) || n != 1 || bytes[0] != 'A')
+        return 42;
+    return 0;
 }
 
 static int snapshot(void)
@@ -159,7 +179,9 @@ static int native_names(void)
 
 __declspec(noreturn) void __cdecl native_locale_entry(void)
 {
-    int current = snapshot();
+    int current = implicit_conversion();
+    if (!current)
+        current = snapshot();
     int converted = view("C", 0, "C", 0);
     if (!converted)
         converted = view("Russian_Russia.1251", 1251, "Russian_Russia.1251", 1251);

@@ -118,3 +118,4 @@ EXPORTS
 
     lr_os_setlocale EXPORTAS setlocale
     lr_os_localeconv EXPORTAS localeconv
+    lr_os_wctomb EXPORTAS wctomb
