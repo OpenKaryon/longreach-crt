@@ -19,6 +19,7 @@ OS int __cdecl fsetpos(void *, const long long *);
 OS int __cdecl fputc(int, void *);
 OS int __cdecl fgetc(void *);
 OS int __cdecl ungetc(int, void *);
+OS void __cdecl rewind(void *);
 OS int __cdecl fflush(void *);
 OS void __cdecl _lock_file(void *);
 OS void __cdecl _unlock_file(void *);
@@ -121,6 +122,13 @@ static int exercise(void *file)
     const long long offsets[] = {2147483659LL, 4294967333LL, 5368709124LL};
     if (lr_stream_use_binary_position(file)) return 1;
     if (fputc('S', file) != 'S' || fflush(file)) return 8;
+    rewind(file);
+    if (ungetc('X', file) != 'X' || fgetc(file) != 'X' || _ftelli64(file) != 0 ||
+        fgetc(file) != 'S' || _ftelli64(file) != 1) return 9;
+    rewind(file);
+    if (ungetc('Y', file) != 'Y') return 10;
+    rewind(file);
+    if (fgetc(file) != 'S' || _ftelli64(file) != 1) return 11;
     int small = check_status(file, 1);
     if (small) return small;
     for (unsigned i = 0; i < sizeof(offsets) / sizeof(*offsets); ++i) {

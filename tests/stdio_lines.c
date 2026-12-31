@@ -19,6 +19,21 @@ OS lr_size_t __cdecl fwrite(const void *, lr_size_t, lr_size_t, void *);
 OS int __cdecl _fseeki64(void *, long long, int);
 OS long long __cdecl _ftelli64(void *);
 
+unsigned short __cdecl getwc(void *);
+unsigned short __cdecl putwc(lr_wchar_t, void *);
+static unsigned short (__cdecl *volatile read_one)(void *) = &getwc;
+static unsigned short (__cdecl *volatile write_one)(lr_wchar_t, void *) = &putwc;
+
+static int aliases(void)
+{
+    void *file = tmpfile();
+    if (!file || lr_stream_use_binary_position(file)) return 40;
+    int failed = write_one('A', file) != 'A' || _ftelli64(file) != 2 ||
+                 _fseeki64(file, 0, 0) || read_one(file) != 'A' || _ftelli64(file) != 2;
+    lr_stream_forget(file);
+    return native_close(file) || failed ? 41 : 0;
+}
+
 static const lr_wchar_t text[] = {L'A', 0xffff, L'B', L'\n', L'Z', 0xffff, L'C', 0};
 
 static int lines(void *file)
@@ -119,7 +134,8 @@ static int native_case(void)
 
 __declspec(noreturn) void __cdecl stdio_lines_entry(void)
 {
-    int output = output_case();
+    int output = aliases();
+    if (!output) output = output_case();
     int input = input_case();
     int native = native_case();
     if (output)

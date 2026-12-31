@@ -48,7 +48,8 @@ extern "C" void __cdecl rewind(void *file)
         return;
     lr_os_rewind(file);
     s->read_end = -1;
-    if (s->position >= 0)
+    s->before_start = 0;
+    if (s->position != LR_NATIVE_POSITION)
         s->position = lr_os_ftell(file) == 0 ? 0 : -1;
 }
 

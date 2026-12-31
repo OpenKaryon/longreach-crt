@@ -51,6 +51,7 @@ int lr_seek_binary_locked(lr_stream *s, void *file, long long offset, int origin
        position. A relative native fseek may discard high offset bits. */
     if (fd < 0 || lr_os_fseek(file, 0, 0))
         return -1;
+    s->before_start = 0;
     s->read_end = -1;
     long long next = _lseeki64(fd, offset, origin);
     if (next < 0) {

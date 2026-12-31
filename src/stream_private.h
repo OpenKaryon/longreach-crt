@@ -25,6 +25,9 @@ struct lr_stream {
     long long position;
     /* Resume point on input flush, before any unconsumed pushback. */
     long long read_end;
+    // Successful pushback can precede offset zero. Consume these bytes
+    // before advancing the disk cursor again.
+    long long before_start;
     struct lr_stream *next;
 };
 /* A short read has drained the buffer. Do not seek on its next flush,
@@ -34,8 +37,18 @@ static inline void lr_stream_advance(lr_stream *s, long long delta, int buffered
     if (s->position < 0)
         return;
     long long previous = s->position;
-    if (__builtin_add_overflow(previous, delta, &s->position) || s->position < 0)
+    if (__builtin_sub_overflow(delta, s->before_start, &delta) ||
+        __builtin_add_overflow(previous, delta, &s->position) ||
+        s->position == -__LONG_LONG_MAX__ - 1) {
         s->position = -1;
+        s->before_start = 0;
+    } else if (s->position < 0) {
+        // The native pushback buffer is bounded by the FILE buffer.
+        s->before_start = -s->position;
+        s->position = 0;
+    } else {
+        s->before_start = 0;
+    }
     if (!buffered_input || s->position < 0) {
         s->read_end = -1;
         return;

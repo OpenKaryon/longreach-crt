@@ -60,6 +60,20 @@ extern "C" int __cdecl fputws(const lr_wchar_t *text, void *file)
     return *text ? -1 : 0;
 }
 
+// MinGW can expand a call to fgetwc/fputwc while taking the address
+// still names getwc/putwc. Both spellings must advance the same cursor.
+extern "C" unsigned short __cdecl getwc(void *file)
+{
+    return fgetwc(file);
+}
+
+extern "C" unsigned short __cdecl putwc(lr_wchar_t ch, void *file)
+{
+    return fputwc(ch, file);
+}
+
+LR_BIND(getwc);
+LR_BIND(putwc);
 LR_BIND(fgetwc);
 LR_BIND(fputwc);
 LR_BIND(ungetwc);

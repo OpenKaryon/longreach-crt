@@ -43,6 +43,7 @@ static lr_stream *adopt(void *file, int fd)
     stream->owned = fd >= 0;
     stream->position = file ? LR_NATIVE_POSITION : -1;
     stream->read_end = -1;
+    stream->before_start = 0;
     stream->next = 0;
     __atomic_store_n(&lr_stdio_cleanup, lr_stdio_shutdown, __ATOMIC_RELEASE);
     return stream;
@@ -149,6 +150,7 @@ extern "C" int __cdecl lr_stream_use_native_position(void *file)
     lr_stream *stream = lr_stream_view(file);
     if (!stream || lr_lock_file(stream))
         return -1;
+    stream->before_start = 0;
     stream->position = LR_NATIVE_POSITION;
     stream->read_end = -1;
     return lr_unlock_file(stream);
@@ -173,6 +175,7 @@ extern "C" int __cdecl lr_stream_use_binary_position(void *file)
     }
     int status = -1;
     long long previous = stream->position, read_end = stream->read_end;
+    long long before_start = stream->before_start;
     int fd = _fileno(file);
     __INTPTR_TYPE__ handle = fd < 0 ? -1 : _get_osfhandle(fd);
     if (handle != -1 && handle != -2 && handle) {
@@ -184,6 +187,7 @@ extern "C" int __cdecl lr_stream_use_binary_position(void *file)
         } else {
             long long position = _lseeki64(fd, 0, 1);
             if (position >= 0) {
+                stream->before_start = 0;
                 stream->position = position;
                 stream->read_end = -1;
                 status = 0;
@@ -193,6 +197,7 @@ extern "C" int __cdecl lr_stream_use_binary_position(void *file)
         *_errno() = 9;
     }
     if (lr_unlock_file(stream)) {
+        stream->before_start = before_start;
         stream->position = previous;
         stream->read_end = read_end;
         *_errno() = 5;

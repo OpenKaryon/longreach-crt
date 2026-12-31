@@ -3,7 +3,11 @@
   "targets": {
     "win7-x64-mingw13": {
       "additional_definitions": {
-        "__imp__wstat64i32": "pathstat.obj"
+        "__imp__wstat64i32": "pathstat.obj",
+        "__imp_getwc": "stdio_wchar.obj",
+        "__imp_putwc": "stdio_wchar.obj",
+        "getwc": "stdio_wchar.obj",
+        "putwc": "stdio_wchar.obj"
       },
       "definitions": "82c84e20a5c5dd9852b3594b1f50dc91eac65dd94980f283d02f52f78415034e",
       "external_frame": "___chkstk_ms",
@@ -12,6 +16,12 @@
       "system_references": "c7cc0f0e7307221db7c3c2f4c5b01ad2436b927e0fd6d83dfbc7060b2c4e27d7"
     },
     "xp-x64": {
+      "additional_definitions": {
+        "__imp_getwc": "stdio_wchar.obj",
+        "__imp_putwc": "stdio_wchar.obj",
+        "getwc": "stdio_wchar.obj",
+        "putwc": "stdio_wchar.obj"
+      },
       "definitions": "9c89b18efeebbea7662e7878ec92a6f0f0e635c9251d6cd4686c9d0830584c1a",
       "external_frame": "___chkstk_ms",
       "member_defined": "2b600ea7dd1f4ceac34607ddce741d960974fdb01e498c21106d175f183b1349",
@@ -19,6 +29,12 @@
       "system_references": "f244539ff330fc3d93441397ab937d8403c13b5d53bb7a93ff1adf44cf393f6b"
     },
     "xp-x86": {
+      "additional_definitions": {
+        "__imp__getwc": "stdio_wchar.obj",
+        "__imp__putwc": "stdio_wchar.obj",
+        "_getwc": "stdio_wchar.obj",
+        "_putwc": "stdio_wchar.obj"
+      },
       "definitions": "649114aac8976210c512ee66df3e09cb5fc901d820d2f974815d433bb408e62c",
       "external_frame": "__alloca",
       "member_defined": "5fe5510e67316bfc03643a04bc691d67dc2a673d1b7a2668e7552411eeefe241",
