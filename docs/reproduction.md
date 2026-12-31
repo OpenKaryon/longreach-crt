@@ -49,8 +49,10 @@ digests on the remaining symbols. All profiles provide direct and
 imported getwc and putwc. MinGW 13 alone requires three additional
 status import slots. The additional_references entries pin added
 references by consuming object and symbol. additional_system_references
-also requires AreFileApisANSI and iswctype in the system import set.
-After these two additions are accounted for, the original system imports
+also requires AreFileApisANSI, GetOEMCP and iswctype in the system import set.
+Each additional consumer of a symbol is checked separately. The internal
+lr_tell_locked definition belongs to seek.obj. It has no installed declaration.
+After these additions are accounted for, the original system imports
 and the host stack probe still have to match exactly.
 
 The per-member digests also cover the original C11 object assignments.
@@ -101,9 +103,15 @@ the 152-byte lconv adapter, native append/text/pipe behavior and sparse
 binary positions above 2 and 4 GiB. Separate test import libraries and the
 test stack helper never enter an installed kit. C and C++ compile-only
 probes check all four retained _l collate declarations, _sscanf_l and
-_iswctype_l. wide_ctype.exe checks direct and imported generic classification
+_iswctype_l, plus the direct _wcreate_locale declaration in both modes.
+wide_ctype.exe checks direct and imported generic classification
 against the existing predicates and the native C classification,
-including WEOF, Latin-1, Cyrillic and U+3000.
+including WEOF, Latin-1, Cyrillic and U+3000. It retains an explicit C
+handle while switching native LC_CTYPE to Russian and back, checking
+the mask and both case conversions. The seek_failure test injects a lost
+binary counter after read-ahead and at 5 GiB plus 17 bytes. It checks
+position queries, cookie preservation and a wide line containing 0xffff
+after successful fseek and fsetpos.
 
 The standalone owner header is compiled in C and C++. The scan probe
 covers descending ranges, a CP932 trail byte equal to the closing
@@ -113,7 +121,13 @@ limit. The search test switches to OEM file mode in its own process
 and looks up a file created via its wide name. It also checks the GNU
 x86 aliases, all eight timestamp and size layouts, lossless wide
 names and an explicit code page that
-differs from the system ANSI page. Only that test imports the system _findfirst64 as a control.
+differs from the system ANSI page. On 1251/866 and 1252/437 it creates
+two names corresponding to byte 0x80 and checks search and status sizes
+against bytes read via system fopen and _open. Other page pairs omit
+this two-file fixture. The explicit page check runs on all hosts.
+The same program compares native and adapted status for a file held
+without sharing, after close, and for wildcard patterns. It imports the
+system _findfirst64, _stat64 and _wstat64 as independent controls.
 The calendar and locale program checks UTC with and without an offset,
 the Unix epoch west of UTC, leap day, both 2024 US clock changes,
 local and UTC conversion, time strings, integer parsing, case mapping
@@ -163,10 +177,20 @@ For xp-x64 and win7-x64-mingw13 use the matching x86_64 driver.
 The check compiles C and C++ with actual host declarations, verifies
 the file and locale tags and links without default libraries. Require
 GNU x87 long double with 64 bits of precision, maximum exponent 16384
-and storage of 12 bytes on i686 or 16 bytes on AMD64. The map must
-attribute all 16 references to Longreach archives, including narrow,
-wide and i64 first and next calls and _findclose. The driver
-and its headers remain external. The ordinary GitHub build uses
+and storage of 12 bytes on i686 or 16 bytes on AMD64.
+
+Check 34 references per language and target, including search, plain
+stat/fstat, position and cookie calls, locale control and calendar calls.
+The isolated link map must assign 30 names on MinGW 5 and 33 on MinGW 13
+to Longreach archives. A second link uses the normal SDK driver for
+the remaining names. On XP verify msvcrt.dll imports for difftime,
+gmtime, localtime and mktime. On Windows 7 verify the MinGW stat64
+wrapper in the GNU LLD map. This second check requires the corresponding
+SDK libraries and startup. Neither test runs the linked client.
+The active GNU headers did not declare _wcreate_locale on any profile.
+Check its direct LR declaration separately and do not infer an IAT
+requirement. The driver and its headers remain external.
+The ordinary GitHub build uses
 freestanding headers and does not include these SDKs.
 
 ## Continuous integration

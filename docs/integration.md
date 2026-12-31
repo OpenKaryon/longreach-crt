@@ -32,8 +32,13 @@ Keep all subsequent cursor changes in that image's adapted operations.
 If the tracked position becomes unknown, a seek first tries to recover
 the logical FILE position. If the descriptor offset then exceeds 2147483647 or
 the logical position cannot be obtained, the seek fails before resetting
-the buffer. A failed descriptor seek attempts to restore the saved
-position. A second device failure can prevent recovery.
+the buffer. This includes fseek and fsetpos. A successful reposition
+restores the binary counter. When recovery exceeds this limit, ftell,
+_ftelli64 and fgetpos fail with ERANGE and fgetpos leaves its output
+untouched. This limit applies to recovery only. With a known position,
+fgetpos and _ftelli64 retain the full offset and ftell checks long range.
+A failed descriptor seek attempts to restore the saved position.
+A second device failure can prevent recovery.
 Native formatting does not share the adapter's lock.
 Calls and address-taken uses of getwc and putwc must resolve to the
 same adapter as fgetwc and fputwc. Ordinary MinGW macro calls alone
@@ -166,11 +171,18 @@ The unsigned 32-bit find size is the low DWORD. Use a 64-bit size record
 for the actual length. A time32 search reports -1 for each timestamp
 outside its range and continues enumerating entries. Use a time64 search
 to retain the full date. This rule applies to search records only.
-Default narrow searches use the Windows ANSI file APIs in ANSI mode.
-In OEM mode they use wide APIs and explicitly convert the pattern and
-result using the LR path code page, defaulting to the system ANSI page.
-This keeps search, stat and utime consistent. The host must keep the
-process file API mode and LR path encoding stable during enumeration.
+With LR C selected, narrow search, stat and utime follow the process file
+API mode. In ANSI mode they use the system ANSI page. In OEM mode the
+search uses wide APIs and converts both the pattern and result using
+GetOEMCP. System fopen and _open then interpret representable names on
+the same page. Keep the process mode and LR encoding stable through
+enumeration and reopening.
+
+A named LR locale keeps its own page across mode changes. When that
+page differs from the native file page, passing a narrow result to
+system fopen or _open can select another file even if conversion was
+lossless. Use wide paths throughout in that case. The dedicated
+lr_u8stat64 input remains UTF-8 in either mode.
 The OS may return a lossy name, including question marks.
 Never use such a spelling to identify or reopen a file unambiguously.
 Use the wide search and wide file APIs for lossless names. With an
@@ -181,7 +193,11 @@ fixed byte buffer must still hold the converted name and terminator.
 A conversion failure or insufficient space is distinct from ENOENT.
 
 For a missing file, a path status call reports ENOENT and the Windows
-lookup error in _doserrno. A search miss and normal end of enumeration
+lookup error in _doserrno. Windows ERROR_INVALID_NAME, including the
+tested star and question mark patterns, maps to ENOENT and DOS error 2.
+Windows parses extended path prefixes before this translation. LR status
+never searches for a substitute file when given a DOS wildcard such as
+the less-than sign. A search miss and normal end of enumeration
 report ENOENT without overwriting _doserrno. A search pattern that
 triggers Windows error 206 on XP returns EINVAL. The same test can
 report ENOENT on a newer host. Other network and device errors have

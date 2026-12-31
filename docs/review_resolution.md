@@ -1,5 +1,18 @@
 # Review dispositions for the compact layer
 
+## Review of 6cb1f1c
+
+See [verification](verification.md#follow-up-to-6cb1f1c) for the controls.
+
+| # | Finding | Resolution |
+| --- | --- | --- |
+| 1 | Unknown binary counter | Reproduced by injection. Keep the positioning contract on fseek, fsetpos, ftell and fgetpos. An ordinary failure leading to counter loss remains unproven. |
+| 2 | OEM native reopen | Reproduced. Default C paths now follow the process file page. Named LR locales keep their selected page and need wide reopening when it differs. This supersedes the earlier ANSI default in OEM mode. |
+| 3 | Status controls | No sharing discrepancy on the held file. Correct the invalid-name error pair for wildcard patterns. Preserve exact file identity for other invalid spellings. |
+| 4 | Wide C state | Added direct and indirect mask and case checks across a native LC_CTYPE change. No implementation change. |
+| 5 | GNU consumers | Verify 34 references with separate checks for LR and SDK providers. Verify the direct wide constructor through the installed LR header. |
+| 6 | Epoch zero | Mark the historical decision below as superseded. Both argument positions accept epoch zero. |
+
 ## Review of 64ffe3c
 
 See [verification](verification.md#follow-up-to-64ffe3c) for the guest
@@ -95,7 +108,7 @@ consumer evidence. The follow-up above covers the subsequent joint review.
 | Binary 0xffff stops wide lines | Corrected for tracked binary streams | Explicit binary opt-in preserves complete units. Borrowed native-mode streams match the system fgetws and fputws behavior, including early termination. Single-unit WEOF ambiguity remains. |
 | Failed SEEK_END loses position | Corrected for known tracked binary position | Restore the previous logical byte position after failed descriptor movement and retain errno. Old control fails on all three ABIs; fixed next-read checks pass. No promise to preserve every private CRT EOF/pushback flag after an unsuccessful native seek. |
 | Short input to %2c | Retained compatibility, ISO difference recorded | System msvcrt.dll on the Windows 11 host returns one assignment for A with %2c, leaves the second destination byte unchanged and writes no terminator. The LR scanner has the same observed short-input rule. This is not a claim of ISO C conformance or proof for every target CRT revision. libc++ numeric %p is unaffected. |
-| Time boundary observations | No implementation change | The narrower _mkgmtime32 maximum and zero/negative difftime rejection match the selected documented Microsoft contracts below. They are intentionally different from the full positive gmtime32 input range. |
+| Time boundary observations | No implementation change | The narrower _mkgmtime32 maximum remains. The [GNU follow-up](#follow-up-to-93bb92d) superseded the original zero rejection in difftime. Negative arguments remain invalid. |
 | Relocated installed-header check | Corrected | Installed include root is selected from the recorded flag rather than the current checkout path. The unit test covers a foreign recorded root and rejects missing/ambiguous include roots. |
 | Missing individual AMD64 unwind proof | Confirmed and corrected | Both old AMD64 proof DLLs lacked memmove_s coverage. Remove the special split-function flag and require that function's exact map address in the runtime table. Every functional EXE also receives PE/import/entrypoint unwind checks. |
 
@@ -131,7 +144,9 @@ not establish support for all native locale names.
 The documented [_mkgmtime32 range](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/mkgmtime-mkgmtime32-mkgmtime64?view=msvc-170)
 ends on January 18, 2038 at 23:59:59 UTC (2147471999). The documented
 [_difftime32/64 validation](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/difftime-difftime32-difftime64?view=msvc-170)
-rejects zero or negative arguments. The [scanf width documentation](https://learn.microsoft.com/en-us/cpp/c-runtime-library/scanf-width-specification?view=msvc-170)
+describes the older validation rule used for the initial comparison.
+The [GNU follow-up](#follow-up-to-93bb92d) takes precedence for this kit.
+Epoch zero is accepted on either side. The [scanf width documentation](https://learn.microsoft.com/en-us/cpp/c-runtime-library/scanf-width-specification?view=msvc-170)
 describes the Microsoft interface; short %c input above is explicitly
 recorded as observed system behavior, not inferred ISO conformance.
 [GetFileType](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfiletype)

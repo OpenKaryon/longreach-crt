@@ -1,5 +1,63 @@
 # Candidate verification
 
+## Follow-up to 6cb1f1c
+
+Linux LLVM 21.1.8 rebuilt a clean Git export of aef1f31. All 63 core
+files, three optional wcsnlen packages and 30 functional programs matched
+the working build byte for byte. Relative to 6cb1f1c the changed libraries
+are longreach-consumer.lib, longreach-stdio-iat.lib and os-kernel32.lib.
+GetOEMCP is the only new system import. The one additional definition,
+lr_tell_locked, is an internal cross-object helper. Installed headers,
+ABI tags, link order, stack probes and optional providers are unchanged.
+
+| Target | Objects | External definitions | libraries.json SHA-256 |
+| --- | ---: | ---: | --- |
+| xp-x86 | 58 | 349 | `6f4a3b94f31bd0c62a3adfbdc79016720060f86f87b5e10042225f05f982f8be` |
+| xp-x64 | 56 | 336 | `133047a239f23e69c40b0b0d975b53491bf8377c8708a8baf178ec66f963b3a0` |
+| win7-x64-mingw13 | 57 | 341 | `ae24b1a2cbbaaaf84ebec8cf31f79dddbcd9f11e64457993b8ada335e093a08f` |
+
+Guest executables were copied back and compared with the clean build.
+Each program returned zero and produced the required output. Unavailable
+native locale selections are excluded from coverage.
+
+| System | Programs | Unavailable native selections |
+| --- | ---: | --- |
+| XP SP3 x86, build 2600 | 10/10 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| XP x64 SP2, build 3790 | 10/10 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| Windows 7 SP1 AMD64, build 7601 | 10/10 | UTF-8 LC_ALL |
+| Windows 11, all three profiles | 30/30 | UTF-8 LC_ALL on each profile |
+
+Separate before and after probes on each target and on Windows 11 gave
+the following results.
+
+- After read-ahead, the probe marked a tracked binary position unknown.
+  Previously fseek and fsetpos returned success but the next wide line
+  containing A, U+FFFF and B stopped at byte four. Both now restore the
+  counter and reach byte six, matching _fseeki64. With an unknown counter
+  at 5 GiB plus 17, ftell and fgetpos now agree with _ftelli64 on ERANGE.
+  The output cookie remains unchanged. This test injects the state.
+- With LR C selected, the narrow byte 0x80 denoted two distinct files
+  on 1251/866 and 1252/437. Previously OEM search and status identified
+  the two-byte ANSI file but native fopen and _open read the one-byte
+  OEM file. All four now agree on the one-byte file in OEM mode and
+  the two-byte file in ANSI mode. This supersedes the older default
+  page result below. Explicit LR pages still remain fixed.
+- The held three-byte file allowed metadata access before and after
+  close in all four narrow and wide status calls. For star and question
+  mark patterns the old errno/DOS pair 22/123 became 2/2, matching
+  system status. A separate Windows 11 control with a less-than sign
+  could select another existing file in native status. LR rejects that
+  spelling even when a potential wildcard match exists.
+- For U+0085, U+00E9, U+0410, U+0430 and U+3000 the explicit C masks
+  and case conversions remained stable across the change to native
+  Russian LC_CTYPE. The native Cyrillic case conversion changed.
+
+Six real GNU C and C++ client builds checked 204 references in total.
+Each XP client resolved 30 through the kit and four through msvcrt.dll.
+Each Windows 7 client resolved 33 through the kit and stat64 through
+MinGW. These are compile and link checks. Full consumer execution,
+GitHub-only tests and new SDK qualification are separate.
+
 ## Follow-up to 64ffe3c
 
 A clean Git export of f9421c8 built with Linux LLVM 21.1.8 at /project

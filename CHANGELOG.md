@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Recover a lost binary FILE counter on fseek and fsetpos. Check ftell
+  and fgetpos against the same recovery limit as _ftelli64.
+- Follow the process ANSI/OEM file mode for default C paths, including
+  stat and utime. Explicit LR code pages stay fixed. Report invalid
+  status names such as wildcard patterns with ENOENT and DOS error 2.
+- Check wide C classification across a native locale change and trace
+  34 references per C and C++ client with the three supported SDKs.
+
 - Keep narrow searches consistent with stat and utime in OEM file mode.
   Use system iswctype for wide classification in the C locale.
 - Report narrow input decoding failures during wide scans and preserve
