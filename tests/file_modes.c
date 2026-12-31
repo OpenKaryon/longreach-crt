@@ -32,6 +32,7 @@ static int append_case(void)
     void *file = native_open(name, "wb");
     if (!file) return 1;
     int status = fwrite("ABCDEF", 1, 6, file) != 6;
+    lr_stream_forget(file);
     if (native_close(file) || status) return 2;
     file = native_open(name, "a+b");
     if (!file) return 3;

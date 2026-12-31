@@ -32,6 +32,12 @@ Keep all subsequent cursor changes in that image's adapted operations.
 Native formatting does not share the adapter's lock.
 Release borrowed views with lr_stream_forget before native close.
 
+For binary wide lines containing the code unit 0xffff, use the explicit
+binary opt-in above. Without it, fgetws and fputws follow the native
+WEOF ambiguity even on a borrowed binary FILE. A line can end early
+with no ferror indication. Single-unit operations retain the system
+return convention in both modes.
+
 Call lr_thread_detach on each participating worker after its last use of
 this image, including host TLS destructors that call into it. Restore
 private locale changes within pooled tasks. Do not automatically detach

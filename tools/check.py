@@ -39,7 +39,7 @@ def build(output, name, spec):
                 actual = symbols(work, "--undefined-only", [obj])
                 if actual != expected:
                     raise ValueError(("installed locale header calls", language, indirect, sorted(actual ^ expected)))
-        (work / "test-system.def").write_text("LIBRARY msvcrt.dll\nEXPORTS\n exit\n puts\n tmpfile\n native_close EXPORTAS fclose\n native_seek EXPORTAS fseek\n native_tell EXPORTAS ftell\n native_setlocale EXPORTAS setlocale\n native_localeconv EXPORTAS localeconv\n native_snprintf EXPORTAS _snprintf\n native_open EXPORTAS fopen\n native_open_handle EXPORTAS _open_osfhandle\n native_fdopen EXPORTAS _fdopen\n")
+        (work / "test-system.def").write_text("LIBRARY msvcrt.dll\nEXPORTS\n exit\n puts\n tmpfile\n native_close EXPORTAS fclose\n native_getws EXPORTAS fgetws\n native_putws EXPORTAS fputws\n native_seek EXPORTAS fseek\n native_tell EXPORTAS ftell\n native_setlocale EXPORTAS setlocale\n native_localeconv EXPORTAS localeconv\n native_snprintf EXPORTAS _snprintf\n native_open EXPORTAS fopen\n native_open_handle EXPORTAS _open_osfhandle\n native_fdopen EXPORTAS _fdopen\n")
         invoke(work, "llvm-dlltool", "-m", spec["dlltool"], "-k", "-d", "test-system.def", "-l", "test-system.lib")
         invoke(work, "clang", *flags, ROOT / "tests/positive.c", "-o", "positive.obj")
         ConsumerProfile(spec).check_objects(invoke, work, ["positive.obj"])
@@ -81,7 +81,7 @@ def build(output, name, spec):
                "/map:wide_ctype.map", "wide_ctype.obj", "wide_ctype_iat.obj", "frame.obj", "test-system.lib", "@link.rsp")
         allowed = {item["system_dll"]: {entry.split()[-1].split("@")[0] for entry in item["entries"]}
                    for item in metadata["imports"].values()}
-        allowed["msvcrt.dll"].update({"exit", "puts", "tmpfile", "fclose", "fseek", "ftell",
+        allowed["msvcrt.dll"].update({"exit", "puts", "tmpfile", "fclose", "fseek", "ftell", "fgetws", "fputws",
                                      "setlocale", "localeconv", "_snprintf", "fopen", "_open_osfhandle", "_fdopen"})
         allowed["kernel32.dll"].update(kernel_sizes)
         record = dict(target=spec["gnu"], subsystem=spec["subsystem"], sha256={}, imports={})
