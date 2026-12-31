@@ -4,16 +4,14 @@
 
 /* In the legacy data profile both globals have to be readable before
    the first function call, including reads from C++ initialization. */
-extern const unsigned short lr_initial_class[257];
-
-unsigned short *_pctype = (unsigned short *)lr_initial_class + 1;
+unsigned short *_pctype = const_cast<unsigned short *>(lr_initial_class.flags + 1);
 int __mb_cur_max = 1;
 LR_BIND(_pctype);
 LR_BIND(__mb_cur_max);
 
 static void reset_character_data(void)
 {
-    _pctype = (unsigned short *)lr_initial_class + 1;
+    _pctype = const_cast<unsigned short *>(lr_initial_class.flags + 1);
     __mb_cur_max = 1;
 }
 

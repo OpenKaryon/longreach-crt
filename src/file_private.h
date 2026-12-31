@@ -4,6 +4,10 @@
 #include <longreach/stat.h>
 #include <longreach/base.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 struct lr_timestamp {
     unsigned long low, high;
 };
@@ -57,4 +61,7 @@ int lr_project32(struct lr_stat32 *, const struct lr_stat64 *);
 int lr_project32i64(struct lr_stat32i64 *, const struct lr_stat64 *);
 int lr_project64i32(struct lr_stat64i32 *, const struct lr_stat64 *);
 
+#ifdef __cplusplus
+}
+#endif
 #endif

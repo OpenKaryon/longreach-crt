@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
+#include "owner.hpp"
 #include "path_variant.h"
 
-__declspec(dllimport) unsigned long __stdcall GetFullPathNameW(
+extern "C" __declspec(dllimport) unsigned long __stdcall GetFullPathNameW(
     const lr_wchar_t *, unsigned long, lr_wchar_t *, lr_wchar_t **);
 
 static unsigned lower(unsigned c)
@@ -26,7 +27,7 @@ static int executable_name(const lr_wchar_t *name)
     return 0;
 }
 
-int __cdecl _wstat64(const lr_wchar_t *path, struct lr_stat64 *out)
+extern "C" int __cdecl _wstat64(const lr_wchar_t *path, lr_stat64 *out)
 {
     if (!path || !out)
         return lr_file_invalid(22);
@@ -51,11 +52,21 @@ int __cdecl _wstat64(const lr_wchar_t *path, struct lr_stat64 *out)
     void *handle = CreateFileW(path, 0, 7, 0, 3, 0x02000000UL, 0);
     if (handle == (void *)-1)
         return lr_io_failure(GetLastError());
-    int rc = lr_disk_status(handle, device, executable_name(path), out);
-    CloseHandle(handle);
-    return rc;
+    Owner<void, CloseHandle> file(handle);
+    return lr_disk_status(file.get(), device, executable_name(path), out);
 }
 
-LR_PATH_VARIANT(_wstat, lr_wchar_t, 32)
-LR_PATH_VARIANT(_wstat, lr_wchar_t, 32i64)
-LR_PATH_VARIANT(_wstat, lr_wchar_t, 64i32)
+extern "C" int __cdecl _wstat32(const lr_wchar_t *path, lr_stat32 *out)
+{
+    return lr_status_as<_wstat64, lr_project32>(path, out);
+}
+
+extern "C" int __cdecl _wstat32i64(const lr_wchar_t *path, lr_stat32i64 *out)
+{
+    return lr_status_as<_wstat64, lr_project32i64>(path, out);
+}
+
+extern "C" int __cdecl _wstat64i32(const lr_wchar_t *path, lr_stat64i32 *out)
+{
+    return lr_status_as<_wstat64, lr_project64i32>(path, out);
+}

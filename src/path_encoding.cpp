@@ -2,7 +2,7 @@
 #include "file_private.h"
 #include "locale_private.h"
 
-__declspec(dllimport) int __stdcall MultiByteToWideChar(
+extern "C" __declspec(dllimport) int __stdcall MultiByteToWideChar(
     unsigned, unsigned long, const char *, int, lr_wchar_t *, int);
 
 unsigned lr_path_codepage(void)
@@ -22,7 +22,7 @@ lr_wchar_t *lr_decode_path(const char *path, unsigned cp)
         lr_file_error(count ? 38 : 42);
         return 0;
     }
-    lr_wchar_t *wide = malloc((lr_size_t)count * sizeof(*wide));
+    auto *wide = static_cast<lr_wchar_t *>(malloc((lr_size_t)count * sizeof(lr_wchar_t)));
     if (!wide) {
         lr_file_error(12);
         return 0;

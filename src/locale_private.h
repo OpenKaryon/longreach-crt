@@ -4,6 +4,10 @@
 #include <longreach/locale.h>
 #include "tls_private.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 struct lr_region {
     const char *name;
     const lr_wchar_t *wname;
@@ -19,7 +23,9 @@ struct lr_locale {
 };
 
 enum { LR_REGION_COUNT = 7, LR_LOCALE_NAME = 128, LR_LOCALE_INPUT = 224 };
-_Static_assert(LR_REGION_COUNT <= 8 && LR_LC_TIME == 5, "locale key layout");
+static_assert(LR_REGION_COUNT <= 8 && LR_LC_TIME == 5, "locale key layout");
+struct lr_class_table { unsigned short flags[257]; };
+extern const struct lr_class_table lr_initial_class;
 extern const struct lr_region lr_regions[];
 extern const char *const lr_category_labels[];
 /* Composite names are immutable until the image is shut down. */
@@ -86,4 +92,7 @@ static inline const struct lr_region *lr_ctype(lr_locale_t locale)
     return lr_category(locale, LR_LC_CTYPE);
 }
 
+#ifdef __cplusplus
+}
+#endif
 #endif

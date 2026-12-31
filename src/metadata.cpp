@@ -6,9 +6,9 @@ struct handle_info {
     struct lr_timestamp creation, access, write;
     unsigned long serial, high, low, links, index_high, index_low;
 };
-_Static_assert(sizeof(struct handle_info) == 52, "BY_HANDLE_FILE_INFORMATION");
+static_assert(sizeof(struct handle_info) == 52, "BY_HANDLE_FILE_INFORMATION");
 
-__declspec(dllimport) int __stdcall GetFileInformationByHandle(void *, struct handle_info *);
+extern "C" __declspec(dllimport) int __stdcall GetFileInformationByHandle(void *, struct handle_info *);
 
 int lr_disk_status(void *handle, unsigned drive, int executable, struct lr_stat64 *record)
 {
@@ -35,28 +35,31 @@ int lr_disk_status(void *handle, unsigned drive, int executable, struct lr_stat6
     return 0;
 }
 
-#define PROJECT(suffix) \
-    int lr_project##suffix(struct lr_stat##suffix *out, const struct lr_stat64 *in) \
-    { \
-        if (sizeof(out->st_size) == 4 && in->st_size > 2147483647LL) \
-            return lr_file_error(34); \
-        if (sizeof(out->st_mtime) == 4 && (in->st_atime > 2147483647LL || \
-            in->st_mtime > 2147483647LL || in->st_ctime > 2147483647LL)) \
-            return lr_file_error(34); \
-        out->st_dev = in->st_dev; \
-        out->st_ino = in->st_ino; \
-        out->st_mode = in->st_mode; \
-        out->st_nlink = in->st_nlink; \
-        out->st_uid = in->st_uid; \
-        out->st_gid = in->st_gid; \
-        out->st_rdev = in->st_rdev; \
-        out->st_size = in->st_size; \
-        out->st_atime = in->st_atime; \
-        out->st_mtime = in->st_mtime; \
-        out->st_ctime = in->st_ctime; \
-        return 0; \
-    }
+template<class Record>
+static int project(Record& out, const lr_stat64& in)
+{
+    if constexpr (sizeof(out.st_size) == 4)
+        if (in.st_size > 2147483647LL)
+            return lr_file_error(34);
+    if constexpr (sizeof(out.st_mtime) == 4)
+        if (in.st_atime > 2147483647LL || in.st_mtime > 2147483647LL ||
+            in.st_ctime > 2147483647LL)
+            return lr_file_error(34);
 
-PROJECT(32)
-PROJECT(32i64)
-PROJECT(64i32)
+    out.st_dev = in.st_dev;
+    out.st_ino = in.st_ino;
+    out.st_mode = in.st_mode;
+    out.st_nlink = in.st_nlink;
+    out.st_uid = in.st_uid;
+    out.st_gid = in.st_gid;
+    out.st_rdev = in.st_rdev;
+    out.st_size = in.st_size;
+    out.st_atime = in.st_atime;
+    out.st_mtime = in.st_mtime;
+    out.st_ctime = in.st_ctime;
+    return 0;
+}
+
+int lr_project32(lr_stat32 *out, const lr_stat64 *in) { return project(*out, *in); }
+int lr_project32i64(lr_stat32i64 *out, const lr_stat64 *in) { return project(*out, *in); }
+int lr_project64i32(lr_stat64i32 *out, const lr_stat64 *in) { return project(*out, *in); }

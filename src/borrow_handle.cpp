@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "file_private.h"
 
-__declspec(dllimport) __INTPTR_TYPE__ __cdecl _get_osfhandle(int);
+extern "C" __declspec(dllimport) __INTPTR_TYPE__ __cdecl _get_osfhandle(int);
 
 void *lr_borrow_handle(int fd)
 {

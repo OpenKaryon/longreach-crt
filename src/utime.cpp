@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
+#include "owner.hpp"
 #include <longreach/utime.h>
 #include <longreach/time.h>
 #include "file_private.h"
 
-__declspec(dllimport) int __stdcall SetFileTime(
-    void *, const struct lr_timestamp *, const struct lr_timestamp *, const struct lr_timestamp *);
+extern "C" __declspec(dllimport) int __stdcall SetFileTime(
+    void *, const lr_timestamp *, const lr_timestamp *, const lr_timestamp *);
 
-static int stamp(struct lr_timestamp *out, lr_time64_t value)
+static int stamp(lr_timestamp *out, lr_time64_t value)
 {
     if (value < 0 || value > 32535215999LL)
         return lr_file_error(22);
@@ -16,9 +17,9 @@ static int stamp(struct lr_timestamp *out, lr_time64_t value)
     return 0;
 }
 
-static int update(void *handle, const struct lr_utimbuf64 *times)
+static int update(void *handle, const lr_utimbuf64 *times)
 {
-    struct lr_timestamp access, write;
+    lr_timestamp access, write;
     if (times) {
         if (stamp(&access, times->actime) || stamp(&write, times->modtime))
             return -1;
@@ -32,13 +33,13 @@ static int update(void *handle, const struct lr_utimbuf64 *times)
     return 0;
 }
 
-int __cdecl _futime64(int fd, struct lr_utimbuf64 *times)
+extern "C" int __cdecl _futime64(int fd, lr_utimbuf64 *times)
 {
     void *handle = lr_borrow_handle(fd);
     return handle ? update(handle, times) : -1;
 }
 
-int __cdecl _wutime64(const lr_wchar_t *name, struct lr_utimbuf64 *times)
+extern "C" int __cdecl _wutime64(const lr_wchar_t *name, lr_utimbuf64 *times)
 {
     if (!name)
         return lr_file_invalid(22);
@@ -46,22 +47,17 @@ int __cdecl _wutime64(const lr_wchar_t *name, struct lr_utimbuf64 *times)
     void *handle = CreateFileW(name, 0x40000000UL, 7, 0, 3, 0, 0);
     if (handle == (void *)-1)
         return lr_io_failure(GetLastError());
-    int rc = update(handle, times);
-    CloseHandle(handle);
-    return rc;
+    Owner<void, CloseHandle> file(handle);
+    return update(file.get(), times);
 }
 
-int __cdecl _utime64(const char *name, struct lr_utimbuf64 *times)
+extern "C" int __cdecl _utime64(const char *name, lr_utimbuf64 *times)
 {
-    lr_wchar_t *wide = lr_decode_path(name, lr_path_codepage());
-    if (!wide)
-        return -1;
-    int rc = _wutime64(wide, times);
-    free(wide);
-    return rc;
+    Owner<lr_wchar_t, free> wide(lr_decode_path(name, lr_path_codepage()));
+    return wide.get() ? _wutime64(wide.get(), times) : -1;
 }
 
-static struct lr_utimbuf64 *expand(struct lr_utimbuf64 *dest, const struct lr_utimbuf32 *times)
+static lr_utimbuf64 *expand(lr_utimbuf64 *dest, const lr_utimbuf32 *times)
 {
     if (!times)
         return 0;
@@ -70,20 +66,20 @@ static struct lr_utimbuf64 *expand(struct lr_utimbuf64 *dest, const struct lr_ut
     return dest;
 }
 
-int __cdecl _futime32(int fd, struct lr_utimbuf32 *times)
+extern "C" int __cdecl _futime32(int fd, lr_utimbuf32 *times)
 {
-    struct lr_utimbuf64 full;
+    lr_utimbuf64 full;
     return _futime64(fd, expand(&full, times));
 }
 
-int __cdecl _wutime32(const lr_wchar_t *name, struct lr_utimbuf32 *times)
+extern "C" int __cdecl _wutime32(const lr_wchar_t *name, lr_utimbuf32 *times)
 {
-    struct lr_utimbuf64 full;
+    lr_utimbuf64 full;
     return _wutime64(name, expand(&full, times));
 }
 
-int __cdecl _utime32(const char *name, struct lr_utimbuf32 *times)
+extern "C" int __cdecl _utime32(const char *name, lr_utimbuf32 *times)
 {
-    struct lr_utimbuf64 full;
+    lr_utimbuf64 full;
     return _utime64(name, expand(&full, times));
 }
