@@ -30,7 +30,10 @@ def verify(output, optional=False):
         libraries += count
         if optional:
             package = output / "wcsnlen" / name
-            data = json.loads((package / "wcsnlen.json").read_text())
+            optional_manifest = package / "wcsnlen.json"
+            if digest(optional_manifest) != expected["wcsnlen_manifest_sha256"]:
+                raise ValueError((name, "bounded wide length manifest differs"))
+            data = json.loads(optional_manifest.read_text())
             path = package / "longreach-h5-wcsnlen.lib"
             if digest(path) != expected["wcsnlen_sha256"]:
                 raise ValueError((name, "bounded wide length library differs"))
