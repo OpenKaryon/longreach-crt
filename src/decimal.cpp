@@ -2,7 +2,7 @@
 #include "locale_private.h"
 #include "number_private.h"
 
-__declspec(dllimport) int *__cdecl _errno(void);
+extern "C" __declspec(dllimport) int *__cdecl _errno(void);
 
 typedef unsigned long long bits;
 struct format {
@@ -10,9 +10,9 @@ struct format {
     bits leading;
 };
 
-static const struct format single = {24, 127, -46, 38, 800, 1ULL << 23};
-static const struct format standard = {53, 1023, -324, 308, 800, 1ULL << 52};
-static const struct format extended = {64, 16383, -4951, 4932, 11600, 1ULL << 63};
+static constexpr format single = {24, 127, -46, 38, 800, 1ULL << 23};
+static constexpr format standard = {53, 1023, -324, 308, 800, 1ULL << 52};
+static constexpr format extended = {64, 16383, -4951, 4932, 11600, 1ULL << 63};
 
 struct digits {
     unsigned used;
@@ -55,12 +55,12 @@ static void subtract(struct digits *a, const struct digits *b)
         --a->used;
 }
 
-static struct lr_number infinity(const struct format *f)
+static lr_number infinity(const struct format *f)
 {
-    return (struct lr_number){f->leading, (unsigned short)(2 * f->bias + 1)};
+    return lr_number{f->leading, (unsigned short)(2 * f->bias + 1)};
 }
 
-static struct lr_number range_error(struct lr_number n)
+static lr_number range_error(lr_number n)
 {
     *_errno() = 34;
     return n;
@@ -78,10 +78,10 @@ static void powers_of_five(struct digits *v, long long count)
 
 /* Scale the smaller integer close to the larger one before the final
    single-bit shifts. Each full word of difference permits 31 shifts. */
-static struct lr_number rounded(struct digits *num, struct digits *den, const struct format *f,
+static lr_number rounded(struct digits *num, struct digits *den, const struct format *f,
                                 int decimal, long long scale, int count, int tail)
 {
-    struct lr_number zero = {0, 0};
+    lr_number zero = {0, 0};
     den->used = 1;
     den->word[0] = 1;
     if (decimal) {
@@ -132,7 +132,7 @@ static struct lr_number rounded(struct digits *num, struct digits *den, const st
     if (half > 0 || (half == 0 && (tail || (sig & 1))))
         ++sig;
     if (tiny) {
-        struct lr_number n = {sig, (unsigned short)(sig == f->leading)};
+        lr_number n = {sig, (unsigned short)(sig == f->leading)};
         return num->used || tail ? range_error(n) : n;
     }
     /* A carry wraps to zero for a full-width 64-bit significand. */
@@ -141,7 +141,7 @@ static struct lr_number rounded(struct digits *num, struct digits *den, const st
         if (++scale > f->bias)
             return range_error(infinity(f));
     }
-    return (struct lr_number){sig, (unsigned short)(scale + f->bias)};
+    return lr_number{sig, (unsigned short)(scale + f->bias)};
 }
 
 static unsigned unit(const void *text, int wide, lr_size_t i)
@@ -165,28 +165,28 @@ static int matches(const void *text, int wide, lr_size_t i, const char *lower)
     return 1;
 }
 
-struct lr_number lr_parse_number(const void *text, int wide, lr_size_t *used,
+lr_number lr_parse_number(const void *text, int wide, lr_size_t *used,
                                  lr_locale_t locale, int precision, unsigned *workspace,
                                  enum lr_number_style style)
 {
     const struct format *f = precision == 64 ? &extended : precision == 24 ? &single : &standard;
-    struct lr_number result = {0, 0};
+    lr_number result = {0, 0};
     *used = 0;
     if (!text) {
         *_errno() = 22;
         return result;
     }
-    struct lr_locale snapshot;
+    lr_locale snapshot;
     if (!locale) {
         snapshot.key = lr_current_key();
         locale = &snapshot;
     }
-#define READ(i) unit(text, wide, (i))
+    const auto read = [text, wide](lr_size_t i) { return unit(text, wide, i); };
     lr_size_t p = 0;
-    while (wide ? _iswspace_l((lr_wint_t)READ(p), locale) : _isctype_l((int)READ(p), LR_SPACE, locale))
+    while (wide ? _iswspace_l((lr_wint_t)read(p), locale) : _isctype_l((int)read(p), LR_SPACE, locale))
         ++p;
-    unsigned sign = READ(p) == '-' ? 0x8000 : 0;
-    if (sign || READ(p) == '+')
+    unsigned sign = read(p) == '-' ? 0x8000 : 0;
+    if (sign || read(p) == '+')
         ++p;
     int legacy = style == LR_LEGACY_ATOF;
     if (!legacy && matches(text, wide, p, "inf")) {
@@ -197,12 +197,12 @@ struct lr_number lr_parse_number(const void *text, int wide, lr_size_t *used,
     }
     if (!legacy && matches(text, wide, p, "nan")) {
         p += 3;
-        if (READ(p) == '(') {
+        if (read(p) == '(') {
             lr_size_t q = p + 1;
-            while (digit(READ(q)) < 10 || ((READ(q) | 32) >= 'a' && (READ(q) | 32) <= 'z') ||
-                   READ(q) == '_')
+            while (digit(read(q)) < 10 || ((read(q) | 32) >= 'a' && (read(q) | 32) <= 'z') ||
+                   read(q) == '_')
                 ++q;
-            if (READ(q) == ')')
+            if (read(q) == ')')
                 p = q + 1;
         }
         *used = p;
@@ -213,8 +213,8 @@ struct lr_number lr_parse_number(const void *text, int wide, lr_size_t *used,
     }
 
     unsigned radix = lr_category(locale, LR_LC_NUMERIC)->lcid == 0x0419 ? ',' : '.';
-    int hex = !legacy && READ(p) == '0' && (READ(p + 1) | 32) == 'x' &&
-              (digit(READ(p + 2)) < 16 || (READ(p + 2) == radix && digit(READ(p + 3)) < 16));
+    int hex = !legacy && read(p) == '0' && (read(p + 1) | 32) == 'x' &&
+              (digit(read(p + 2)) < 16 || (read(p + 2) == radix && digit(read(p + 3)) < 16));
     if (hex)
         p += 2;
     unsigned base = hex ? 16 : 10;
@@ -223,12 +223,12 @@ struct lr_number lr_parse_number(const void *text, int wide, lr_size_t *used,
     int seen = 0, point = 0, kept = 0, tail = 0;
     long long scale = 0;
     for (;;) {
-        if (!point && READ(p) == radix) {
+        if (!point && read(p) == radix) {
             point = 1;
             ++p;
             continue;
         }
-        unsigned d = digit(READ(p));
+        unsigned d = digit(read(p));
         if (d >= base)
             break;
         ++p;
@@ -248,24 +248,23 @@ struct lr_number lr_parse_number(const void *text, int wide, lr_size_t *used,
         return result;
     if (hex)
         scale *= 4;
-    unsigned marker = READ(p) | 32;
+    unsigned marker = read(p) | 32;
     if (marker == (unsigned)(hex ? 'p' : 'e') || (legacy && marker == 'd')) {
         lr_size_t q = p + 1;
-        int minus = READ(q) == '-';
-        if (minus || READ(q) == '+')
+        int minus = read(q) == '-';
+        if (minus || read(q) == '+')
             ++q;
-        if (digit(READ(q)) < 10) {
+        if (digit(read(q)) < 10) {
             long long exponent = 0;
-            while (digit(READ(q)) < 10) {
+            while (digit(read(q)) < 10) {
                 if (exponent < 100000000000LL)
-                    exponent = exponent * 10 + digit(READ(q));
+                    exponent = exponent * 10 + digit(read(q));
                 ++q;
             }
             scale += minus ? -exponent : exponent;
             p = q;
         }
     }
-#undef READ
     *used = p;
     if (kept)
         result = rounded(&num, &den, f, !hex, scale, kept, tail);
@@ -273,11 +272,11 @@ struct lr_number lr_parse_number(const void *text, int wide, lr_size_t *used,
     return result;
 }
 
-double __cdecl _strtod_l(const char *text, char **end, lr_locale_t locale)
+extern "C" double __cdecl _strtod_l(const char *text, char **end, lr_locale_t locale)
 {
     unsigned work[2 * LR_SHORT_WORDS];
     lr_size_t used;
-    struct lr_number n = lr_parse_number(text, 0, &used, locale, 53, work, LR_STANDARD_NUMBER);
+    lr_number n = lr_parse_number(text, 0, &used, locale, 53, work, LR_STANDARD_NUMBER);
     if (end)
         *end = text ? (char *)text + used : 0;
     return lr_double(n);

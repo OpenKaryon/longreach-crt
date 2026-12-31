@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 #include "scan_private.h"
+#include "owner.hpp"
 #include "integer_private.h"
 #include "encoding_private.h"
 #include "number_private.h"
 #include "parameter_private.h"
 
-__declspec(dllimport) void *__cdecl malloc(lr_size_t);
-__declspec(dllimport) void __cdecl free(void *);
+extern "C" __declspec(dllimport) void *__cdecl malloc(lr_size_t);
+extern "C" __declspec(dllimport) void __cdecl free(void *);
 
 enum length { BYTE, SHORT, NORMAL, LONG, LONG_LONG, POINTER_SIZE, EXTENDED };
 
@@ -62,31 +63,57 @@ static unsigned long long read_integer(const void *src, int wide, int base, lr_l
 {
     if (wide) {
         lr_wchar_t *stop;
-        unsigned long long value = lr_parse_wide(src, &stop, base, locale, kind);
+        unsigned long long value = lr_parse_wide(static_cast<const lr_wchar_t *>(src), &stop, base, locale, kind);
         *used = stop - (const lr_wchar_t *)src;
         return value;
     }
     char *stop;
-    unsigned long long value = lr_parse_bytes(src, &stop, base, locale, kind);
+    unsigned long long value = lr_parse_bytes(static_cast<const char *>(src), &stop, base, locale, kind);
     *used = stop - (const char *)src;
     return value;
 }
 
-/* Retrieve the exact pointer type at the call site for each ABI. */
-#define LR_STORE(type, value) (*__builtin_va_arg(args, type *) = (type)(value))
-#define LR_INTEGER(prefix, value) do { \
-    switch (kind) { \
-    case BYTE: LR_STORE(prefix char, value); break; \
-    case SHORT: LR_STORE(prefix short, value); break; \
-    case LONG: LR_STORE(prefix long, value); break; \
-    case LONG_LONG: LR_STORE(prefix long long, value); break; \
-    case POINTER_SIZE: \
-        if (sizeof(void *) == 8) { LR_STORE(prefix long long, value); } \
-        else { LR_STORE(prefix int, value); } \
-        break; \
-    default: LR_STORE(prefix int, value); break; \
-    } \
-} while (0)
+// Keep the va_list cursor in the caller and retrieve the exact destination type.
+template<class T>
+static void store(__builtin_va_list& args, T value)
+{
+    *__builtin_va_arg(args, T *) = value;
+}
+
+template<bool Signed, class S, class U>
+static void store_as(__builtin_va_list& args, unsigned long long value)
+{
+    if constexpr (Signed)
+        store(args, static_cast<S>(value));
+    else
+        store(args, static_cast<U>(value));
+}
+
+template<bool Signed>
+static void store_integer(__builtin_va_list& args, length kind, unsigned long long value)
+{
+    switch (kind) {
+    case BYTE: return store_as<Signed, signed char, unsigned char>(args, value);
+    case SHORT: return store_as<Signed, short, unsigned short>(args, value);
+    case LONG: return store_as<Signed, long, unsigned long>(args, value);
+    case POINTER_SIZE:
+        if constexpr (sizeof(void *) == 4)
+            return store_as<Signed, int, unsigned>(args, value);
+        [[fallthrough]];
+    case LONG_LONG: return store_as<Signed, long long, unsigned long long>(args, value);
+    default: return store_as<Signed, int, unsigned>(args, value);
+    }
+}
+
+template<class Unit>
+static const Unit *terminated(Unit *dst, const void *input, lr_size_t n)
+{
+    const auto *text = static_cast<const Unit *>(input);
+    for (lr_size_t i = 0; i < n; ++i)
+        dst[i] = text[i];
+    dst[n] = 0;
+    return dst;
+}
 
 #ifdef LR_ISO_WIDE_SCAN
 int __cdecl __mingw_vswscanf(const lr_wchar_t *src, const lr_wchar_t *pattern,
@@ -146,7 +173,7 @@ int lr_vscan(const void *src, const void *pattern, int wide, lr_locale_t locale,
             break;
         if (code == 'n') {
             if (!skip)
-                LR_INTEGER(signed, p);
+                store_integer<true>(args, kind, p);
             converted = 1;
             continue;
         }
@@ -201,51 +228,46 @@ int lr_vscan(const void *src, const void *pattern, int wide, lr_locale_t locale,
                 break;
 
             /* Terminate a bounded field before delegating to the parsers. */
-            union { char bytes[96]; lr_wchar_t units[96]; } buffer;
-            void *heap = 0;
-            const void *input = wide ? (const void *)((const lr_wchar_t *)src + p) :
-                                       (const char *)src + p;
-            if (width) {
-                lr_size_t n = 0;
-                while (n < width && unit(text, p + n))
-                    ++n;
-                if (n == width) {
-                    lr_size_t size = wide ? sizeof(lr_wchar_t) : 1;
-                    if (n >= sizeof(buffer.bytes)) {
-                        if (n >= (lr_size_t)-1 / size || !(heap = malloc((n + 1) * size))) {
-                            exhausted = 1;
-                            break;
-                        }
-                    }
-                    if (wide) {
-                        lr_wchar_t *copy = heap ? heap : buffer.units;
-                        for (lr_size_t i = 0; i < n; ++i)
-                            copy[i] = ((const lr_wchar_t *)input)[i];
-                        copy[n] = 0;
-                        input = copy;
-                    } else {
-                        char *copy = heap ? heap : buffer.bytes;
-                        for (lr_size_t i = 0; i < n; ++i)
-                            copy[i] = ((const char *)input)[i];
-                        copy[n] = 0;
-                        input = copy;
-                    }
-                }
+            constexpr lr_size_t capacity = 96;
+            union { char bytes[capacity]; lr_wchar_t units[capacity]; } buffer;
+            const void *input = wide ? static_cast<const void *>(static_cast<const lr_wchar_t *>(src) + p)
+                                     : static_cast<const char *>(src) + p;
+            lr_size_t n = 0;
+            while (n < width && unit(text, p + n))
+                ++n;
+            const bool bounded = width && n == width;
+            const bool allocate = bounded && n >= capacity;
+            const lr_size_t size = wide ? sizeof(lr_wchar_t) : 1;
+            if (allocate && n >= (lr_size_t)-1 / size) {
+                exhausted = 1;
+                break;
+            }
+            Owner<void, free> heap(allocate ? malloc((n + 1) * size) : nullptr);
+            if (allocate && !heap.get()) {
+                exhausted = 1;
+                break;
+            }
+            if (bounded && wide) {
+                buffer.units[0] = 0;
+                input = terminated(allocate ? static_cast<lr_wchar_t *>(heap.get()) : buffer.units, input, n);
+            } else if (bounded) {
+                buffer.bytes[0] = 0;
+                input = terminated(allocate ? static_cast<char *>(heap.get()) : buffer.bytes, input, n);
             }
             lr_size_t used;
             if (real) {
                 if (kind == EXTENDED) {
                     long double value = lr_number_long(input, wide, &used, locale);
                     if (used && !skip)
-                        LR_STORE(long double, value);
+                        store(args, value);
                 } else if (kind == LONG) {
                     double value = lr_number_double(input, wide, &used, locale);
                     if (used && !skip)
-                        LR_STORE(double, value);
+                        store(args, value);
                 } else {
                     float value = lr_number_single(input, wide, &used, locale);
                     if (used && !skip)
-                        LR_STORE(float, value);
+                        store(args, value);
                 }
             } else {
                 int sign = code == 'd' || code == 'i';
@@ -259,13 +281,11 @@ int lr_vscan(const void *src, const void *pattern, int wide, lr_locale_t locale,
                     if (code == 'p')
                         *__builtin_va_arg(args, void **) = (void *)(lr_uintptr_t)value;
                     else if (sign)
-                        LR_INTEGER(signed, value);
+                        store_integer<true>(args, kind, value);
                     else
-                        LR_INTEGER(unsigned, value);
+                        store_integer<false>(args, kind, value);
                 }
             }
-            if (heap)
-                free(heap);
             if (!used)
                 break;
             p += used;

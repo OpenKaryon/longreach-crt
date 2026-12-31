@@ -4,7 +4,7 @@
 #include "parameter_private.h"
 
 typedef unsigned long long magnitude;
-_Static_assert(sizeof(long) == 4 && sizeof(magnitude) == 8, "Windows integer widths");
+static_assert(sizeof(long) == 4 && sizeof(magnitude) == 8, "Windows integer widths");
 
 static unsigned unit(const void *src, lr_size_t index, int wide)
 {
@@ -31,7 +31,7 @@ static magnitude parse(const void *src, int wide, lr_size_t *used, unsigned base
         lr_bad_argument(22);
         return 0;
     }
-    struct lr_locale snapshot = {locale ? locale->key : lr_current_key()};
+    lr_locale snapshot = {locale ? locale->key : lr_current_key()};
     lr_size_t i = 0;
     unsigned ch = unit(src, i, wide);
     while (wide ? _iswspace_l((lr_wint_t)ch, &snapshot) :
@@ -102,12 +102,12 @@ magnitude lr_parse_wide(const lr_wchar_t *text, lr_wchar_t **end, int base, lr_l
     return value;
 }
 
-long long __cdecl _strtoi64_l(const char *text, char **end, int base, lr_locale_t locale)
+extern "C" long long __cdecl _strtoi64_l(const char *text, char **end, int base, lr_locale_t locale)
 {
     return (long long)lr_parse_bytes(text, end, base, locale, LR_I64);
 }
 
-unsigned long long __cdecl _strtoui64_l(const char *text, char **end, int base, lr_locale_t locale)
+extern "C" unsigned long long __cdecl _strtoui64_l(const char *text, char **end, int base, lr_locale_t locale)
 {
     return lr_parse_bytes(text, end, base, locale, LR_U64);
 }

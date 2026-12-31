@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "scan_engine.inc"
 
-int __cdecl _sscanf_l(const char *text, const char *format, lr_locale_t locale, ...)
+extern "C" int __cdecl _sscanf_l(const char *text, const char *format, lr_locale_t locale, ...)
 {
     __builtin_va_list args;
     __builtin_va_start(args, locale);

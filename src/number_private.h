@@ -3,6 +3,10 @@
 #define LONGREACH_NUMBER_PRIVATE_H
 #include <longreach/locale.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* Two integer buffers, each large enough for a normalized operand.
    Up to 800 significant decimal digits for binary32/64, or 11600 for
    extended precision. At most 32 hex digits are needed in any format. */
@@ -25,10 +29,13 @@ long double lr_number_long(const void *src, int wide, lr_size_t *used, lr_locale
 
 static inline double lr_double(struct lr_number n)
 {
-    union { unsigned long long raw; double value; } result;
-    result.raw = ((unsigned long long)(n.sign_exponent >> 15) << 63) |
+    const auto raw = ((unsigned long long)(n.sign_exponent >> 15) << 63) |
                  ((unsigned long long)(n.sign_exponent & 0x7fff) << 52) |
                  (n.significand & 0xfffffffffffffULL);
-    return result.value;
+    return __builtin_bit_cast(double, raw);
 }
+
+#ifdef __cplusplus
+}
+#endif
 #endif
