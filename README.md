@@ -1,5 +1,7 @@
 # Longreach CRT
 
+[![Longreach CRT CI](https://github.com/OpenKaryon/longreach-crt/actions/workflows/source-checks.yml/badge.svg?branch=main)](https://github.com/OpenKaryon/longreach-crt/actions/workflows/source-checks.yml?query=branch%3Amain)
+
 A compact MIT-licensed compatibility layer over the operating system's
 msvcrt.dll, built on Linux with LLVM, Clang and LLD. All implementation
 units, including the optional wcsnlen provider, use freestanding C++23.
@@ -18,6 +20,21 @@ ABI, locale, calendar and file compatibility, including FILE locks,
 64-bit positioning and the _sscanf_l input adapter needed by libc++.
 Keep the system DLL installed by Windows. No Microsoft DLL, static CRT,
 SDK or target sysroot is included in these packages.
+
+## Download a checked build
+
+Open a successful [main workflow run](https://github.com/OpenKaryon/longreach-crt/actions/workflows/source-checks.yml?query=branch%3Amain)
+and match its full commit to the revision you need. Download the
+`longreach-crt-<full SHA>` artifact. Extract the outer ZIP and check
+`sha256sum -c SHA256SUMS` before selecting one profile. Extract its ZIP into
+a fresh directory. Check the inner `SHA256SUMS` there and read `SOURCE.txt`.
+The [integration guide](docs/integration.md) covers archive order, ownership
+and ABI constraints. Keep the optional `wcsnlen/` provider separate.
+
+Actions retains these development builds for up to 30 days. The temporary
+`ci-inputs-*` artifact is for the Windows test jobs. See the
+[workflow and packaging notes](docs/reproduction.md#continuous-integration)
+for coverage and how to reproduce a download.
 
 ## Build
 

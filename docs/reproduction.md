@@ -99,6 +99,50 @@ by LC_ALL and LC_CTYPE. Unsupported categories do not count as coverage.
 The mixed English/Russian and Russian/German views remain mandatory.
 An unsupported native name must not silently select an LR C locale.
 
-The GitHub source workflow is manual. No workflow runs merely from adding
-this file. Security test suites are reserved for separately authorized
-GitHub runs.
+## Continuous integration
+
+The [workflow](https://github.com/OpenKaryon/longreach-crt/actions/workflows/source-checks.yml)
+runs on pushes to main, pull requests and manual dispatch. The source job
+checks Python syntax, MIT declarations, incorporated tool hashes and
+relocated include flags. Linux verifies the pinned LLVM download, extracts
+a clean Git tree at /project and builds all three profiles. A manifest,
+ABI, PE or reference mismatch stops the build. Investigate differences
+before updating a reference. Keep the compiler version, path and source
+line endings identical when comparing builds.
+
+The build job stages installed files, Windows probes and probe manifests
+in a one-day CI input artifact. Two Windows Server jobs independently
+verify the target, subsystem and executable hash before running a program
+in a fresh directory. Each requires a zero exit and the expected output.
+The functional job lists skipped native locale selections in its log.
+The security job checks invalid parameters, an ACL-protected file, worker
+isolation, cleanup and concurrent FILE locking. It runs only in GitHub
+Actions. A hosted Windows result cannot establish an XP or Windows 7
+application result. See the historical runs in [verification.md](verification.md).
+
+## Recreate the downloadable ZIP files
+
+Start with both sets of packages built above from the same clean Git
+revision. Supply the full source SHA from that checkout. If /project is
+an exported tree, obtain the SHA from the original checkout before export.
+Use a new destination outside the kit tree.
+
+    python3 -B tools/bundle.py --output /output --dest /dist --revision "$(git rev-parse HEAD)"
+    cd /dist
+    sha256sum --check SHA256SUMS
+
+The package job runs after both Windows suites pass. It checks every
+reference hash again, packages twice, compares both directories and
+verifies the outer checksums. Only main produces a downloadable distribution.
+The artifact name contains the full commit. Each inner ZIP name contains
+the target and first 12 hex digits. SOURCE.txt identifies the full commit.
+The ZIP contains the installed kit at its root, the optional archive and
+its manifest and license under wcsnlen/, integration documents and a
+SHA256SUMS list covering every other member. Fixed timestamps, file modes,
+ordering and uncompressed bytes keep the inner ZIPs reproducible. The
+outer Actions transport archive can vary. The checksums establish byte
+equality with the listed files. Verify the originating repository, commit
+and successful run independently.
+
+The distribution excludes test executables, link maps, logs, proof DLLs
+and compiler tools. No step creates a tag or GitHub Release.

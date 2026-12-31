@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Build all three kits on Linux and verify their reference digests in CI.
+  Exercise functional and security checks on hosted Windows. Package
+  reproducible per-profile ZIPs with checksums after both suites pass.
+
 - Build the compact layer and optional wcsnlen provider as freestanding
   C++23. Keep C entry points, import slots, layouts and OS ownership.
   Update the package hashes together when changing a consumer pin.
