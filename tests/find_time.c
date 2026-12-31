@@ -22,7 +22,6 @@ OS int __cdecl native_close(void *);
 OS int __cdecl _open(const char *, int, ...);
 OS int __cdecl _read(int, void *, unsigned);
 OS int __cdecl _close(int);
-int __cdecl _stat64(const char *, struct lr_stat64 *);
 OS void __stdcall SetFileApisToOEM(void);
 OS void __stdcall SetFileApisToANSI(void);
 OS int __stdcall MultiByteToWideChar(unsigned, unsigned long, const char *, int, lr_wchar_t *, int);
@@ -32,6 +31,9 @@ OS void *__stdcall CreateFileW(const lr_wchar_t *, unsigned long, unsigned long,
                                unsigned long, unsigned long, void *);
 OS int __stdcall CloseHandle(void *);
 OS int __stdcall DeleteFileW(const lr_wchar_t *);
+int __cdecl _stat64(const char *, struct lr_stat64 *);
+int __cdecl _wstat64(const lr_wchar_t *, struct lr_stat64 *);
+int __cdecl _utime64(const char *, struct lr_utimbuf64 *);
 OS int __cdecl _wutime64(const lr_wchar_t *, struct lr_utimbuf64 *);
 typedef __INTPTR_TYPE__ search_handle;
 int __cdecl _findclose(search_handle);
@@ -187,6 +189,21 @@ static int reopen(int expected, const lr_wchar_t *wide)
     return status;
 }
 
+static int update_pair(lr_wchar_t paths[2][16], int index, lr_time64_t stamp)
+{
+    static const char pattern[] = "lr-pair-\x80.dat";
+    struct lr_stat64 selected, other, updated;
+    struct lr_utimbuf64 times = {stamp, stamp};
+    if (_wstat64(paths[1 - index], &other) || _stat64(pattern, &selected) ||
+        selected.st_size != index + 1) return 240;
+    if (_utime64(pattern, &times) || _stat64(pattern, &selected) ||
+        selected.st_mtime != stamp || _wstat64(paths[index], &updated) ||
+        updated.st_mtime != stamp) return 241;
+    if (_wstat64(paths[1 - index], &updated) || updated.st_mtime != other.st_mtime)
+        return 242;
+    return 0;
+}
+
 // Two distinct names have the same byte spelling in different modes.
 // The three target guest configurations use 1251/866 or 1252/437.
 static int path_pair(void)
@@ -209,10 +226,16 @@ static int path_pair(void)
     }
     if (!status && !lr_set_ctype("C")) status = 209;
     if (!status) status = reopen(2, names[1]);
+    if (!status) status = update_pair(names, 1, 946684900);
     if (!status) {
         SetFileApisToOEM();
         status = reopen(1, names[0]);
+        if (!status) status = update_pair(names, 0, 946684902);
+        if (!status && !lr_set_ctype(cp == 1251 ? "ru-RU.1251" : "en-US.1252"))
+            status = 243;
+        if (!status) status = update_pair(names, 1, 946684904);
         SetFileApisToANSI();
+        if (!lr_set_ctype("C") && !status) status = 244;
     }
     while (count)
         if (!DeleteFileW(names[--count]) && !status) status = 210;
