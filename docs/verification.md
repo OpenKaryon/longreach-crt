@@ -1,6 +1,38 @@
 # Candidate verification
 
-## Native boundary correction
+## Epoch, implicit conversion and enumeration
+
+The current tests/reference.json covers the follow-up to 93bb92d with
+Linux LLVM 21.1.8 at /project. Only difference.obj, find.obj and
+wcrtomb.obj changed in the consumer archive. Both OS import libraries
+changed. All three IAT archives, installed headers, ABI tags and optional
+wcsnlen archives stayed identical. The new OS references are wctomb,
+FindFirstFileA and FindNextFileA.
+
+| Target | Project objects | libraries.json SHA-256 |
+| --- | ---: | --- |
+| xp-x86 | 58 | `04edacc923c69f6374bbdf84b2a2855805a91fa46a3339113bd8c62da999ce02` |
+| xp-x64 | 56 | `bfb137dcca594b128a7ccd0acdf86bd1f611f0cdd68a91551ba71a5b573ae83d` |
+| win7-x64-mingw13 | 57 | `408c5c1247c1e928b19f4a539b2310299d2b3ff3b25c92385e2e192ed149fe11` |
+
+The eight host programs per profile passed on Windows 11. Run the
+tmpfile-based programs on a drive where the system CRT can create its
+temporary files. The sparse file check also requires a filesystem that
+supports sparse files. The positive, native_locale and binary_large
+programs now cover both orders of the epoch difference, native character
+conversion and directory entries including a 5 GiB + 5 byte file.
+
+Separate C and libc++ callers plus the sparse file check were run on
+XP SP3 x86 (2600), XP x64 SP2 (3790) and Windows 7 SP1 x64 (7601).
+CP1251 output wrote C0 for U+0410 on all three. CP932 output wrote
+93 FA for U+65E5 on Windows 7. Both XP installations rejected the
+Japanese locale, so that case remains unqualified there.
+The C++ epoch checks returned 100, -100 and 0. Narrow enumeration
+matched the system bytes on the three-entry fixture, including the
+two lossy names. The wide search preserved all three exact names.
+This only covers the tested callers. Full SDKs were not rebuilt here.
+
+## Native boundary correction at 93bb92d
 
 The native-boundary implementation starts at
 ad9ba71e8f5556a4c330128625ba9ebcc5d214bf and now includes the one required
@@ -11,7 +43,7 @@ units and AMD64 unwind coverage. Package names, link order, ABI tags and
 intentionally different from the initial publication; old host or Qt
 runs do not qualify them.
 
-tests/reference.json records the corrected installed files, including
+The reference at 93bb92d recorded the corrected installed files, including
 these libraries.json digests, for Linux LLVM 21.1.8 at /project:
 
 | Target | Project objects | libraries.json SHA-256 |

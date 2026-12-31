@@ -1,9 +1,24 @@
 # Review dispositions for the compact layer
 
+## Follow-up to 93bb92d
+
+Native tests of GNU callers supersede the earlier decision about zero
+in difftime. The system function accepts epoch zero. A C++ caller linked
+to the previous kit returned zero with EINVAL for difftime(100, 0).
+The adapter now accepts either operand at the epoch. The documented
+_mkgmtime32 range and the treatment of negative operands are unchanged.
+
+Native wctomb now supplies the implicit conversion for wcrtomb_s. The
+directory adapter retains the low DWORD in legacy size fields and asks
+Windows for the default narrow name. See [integration](integration.md)
+for the distinction between ANSI enumeration and lossless wide names.
+
+## Earlier review of d3a9e26
+
 Scope: public d3a9e2680a14419a1ffe98fed6f9fc71cb6fe690, independently
 reviewed with gpt-6.3-astra at high effort. This record distinguishes
 corrected defects from intentionally retained compatibility and missing
-consumer evidence. A second independent review is not yet complete.
+consumer evidence. The follow-up above covers the subsequent joint review.
 
 | Finding | Disposition | Evidence and remaining limit |
 | --- | --- | --- |

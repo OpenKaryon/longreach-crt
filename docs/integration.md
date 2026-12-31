@@ -71,6 +71,12 @@ UTF-8 variants when native selection accepts them. Unsupported names fail
 with NULL and EINVAL, without a silent C fallback. NULL in an LR _l call
 still selects LR ambient state. A native snapshot requires a nonnull handle.
 
+The implicit wcrtomb_s adapter uses the system wctomb conversion under
+the current native LC_CTYPE. As with other native operations the host
+serializes locale changes. The supported encodings are stateless. The
+explicit LR handles and lr_set_ctype remain independent. Do not change
+the LR path code page to make a C++ output stream follow its locale.
+
 XP localeconv stays native. MinGW 13 AMD64 uses a 152-byte ABI view of the
 native 88-byte prefix. The adapter preserves all ten narrow strings and
 eight scalar bytes, and converts eight wide counterparts using the native
@@ -86,3 +92,16 @@ strings are owned by the current thread until its next localeconv call,
 detach or shutdown. It uses system allocation and the existing calendar
 TLS record without changing borrowed tm and time-string storage. Conversion
 or allocation failures are explicit errors. Callers must check the result.
+
+## Epoch and directory records
+
+The GNU difftime paths accept epoch zero on either side, as observed in
+system msvcrt.dll. Negative timestamps still use the invalid-argument path.
+
+The unsigned 32-bit find size is the low DWORD. Use a 64-bit size record
+for the actual length. This does not extend the range of time32 fields.
+Default narrow searches take the spelling returned by the Windows ANSI
+file APIs. The OS may return a lossy name, including question marks.
+Never use such a spelling to identify or reopen a file unambiguously.
+Use the wide search and wide file APIs for lossless names. Explicit LR
+non-ACP code pages continue to use the separate conversion path.
