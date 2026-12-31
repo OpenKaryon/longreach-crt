@@ -18,6 +18,9 @@ OS lr_size_t __cdecl fread(void *, lr_size_t, lr_size_t, void *);
 OS int __cdecl _fseeki64(void *, long long, int);
 OS long long __cdecl _ftelli64(void *);
 
+OS int __cdecl fflush(void *);
+OS int __cdecl fgetc(void *);
+OS int __cdecl feof(void *);
 OS int __cdecl fseek(void *, long, int);
 OS long __cdecl ftell(void *);
 OS int __cdecl fgetpos(void *, long long *);
@@ -42,10 +45,29 @@ static int recover(void *file)
             return 36;
         if (fseek(file, 0, 0)) return 37;
     }
+    if (fwrite("abcdef", 1, 6, file) != 6) return 41;
+    for (int i = 0; i < 4; ++i) {
+        if (fseek(file, 0, 0) || fgetc(file) != 'a') return 42;
+        view->position = -1;
+        if (i & 1) view->read_end = -1;
+        char byte;
+        if (i < 2) {
+            if (fread(&byte, 1, 1, file) != 1 || byte != 'b') return 43;
+        } else if (fgetc(file) != 'b') return 44;
+        if (_ftelli64(file) != 2 || fflush(file) || _ftelli64(file) != 2 ||
+            fgetc(file) != 'c') return 45;
+    }
+    // A short read drains the buffer. Flushing must preserve EOF.
+    view->position = -1;
+    char tail[5];
+    if (fread(tail, 1, 5, file) != 3 || !feof(file) || fflush(file) ||
+        !feof(file)) return 46;
     // A native long cannot safely recover this cursor. Leave both the
     // output cookie and the descriptor unchanged on failure.
     if (_fseeki64(file, 5368709137LL, 0)) return 38;
     view->position = -1;
+    view->read_end = 1;
+    if (fflush(file) != -1 || *_errno() != 34 || view->read_end != 1) return 47;
     long long saved = -9;
     if (ftell(file) != -1 || *_errno() != 34 ||
         fgetpos(file, &saved) != -1 || *_errno() != 34 || saved != -9 ||

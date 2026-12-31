@@ -348,7 +348,7 @@ static lr_size_t stream_io(lr_stream *stream, void *dest, const void *src,
     lr_size_t items;
     if (!stream->file) {
         items = transfer(stream->fd, dest, src, size, count);
-    } else if (stream->position < 0) {
+    } else if (stream->position == LR_NATIVE_POSITION) {
         items = src ? lr_os_fwrite(src, size, count, stream->file)
                     : lr_os_fread(dest, size, count, stream->file);
     } else {
@@ -397,7 +397,11 @@ extern "C" int __cdecl lr_fflush(lr_stream *stream)
         return -1;
     Owner<lr_stream, lr_unlock_file> lock(stream);
     int status = 0;
-    if (stream->read_end >= 0)
+    // Recover the logical input cursor before discarding read-ahead.
+    // A previous read_end cannot be trusted once the counter is lost.
+    if (stream->position == -1 && stream->read_end != -1)
+        status = lr_seek_binary_locked(stream, stream->file, 0, 1);
+    else if (stream->read_end >= 0)
         status = lr_seek_binary_locked(stream, stream->file, stream->read_end, 0);
     else if (stream->file)
         status = lr_os_fflush(stream->file);
