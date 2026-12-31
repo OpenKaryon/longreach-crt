@@ -1,31 +1,32 @@
 // SPDX-License-Identifier: MIT
 #include "stream_private.h"
+#include "owner.hpp"
 #include "thread_hooks.h"
 #include <longreach/standard.h>
 
-__declspec(dllimport) void __stdcall Sleep(unsigned long);
-__declspec(dllimport) unsigned long __stdcall GetLastError(void);
-__declspec(dllimport) void *__stdcall CreateMutexW(void *, int, const lr_wchar_t *);
-__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *, unsigned long);
-__declspec(dllimport) int __stdcall ReleaseMutex(void *);
-__declspec(dllimport) int __stdcall CloseHandle(void *);
-__declspec(dllimport) void *__cdecl malloc(lr_size_t);
-__declspec(dllimport) void __cdecl free(void *);
-__declspec(dllimport) lr_size_t __cdecl lr_os_fwrite(const void *, lr_size_t, lr_size_t, void *);
-__declspec(dllimport) lr_size_t __cdecl lr_os_fread(void *, lr_size_t, lr_size_t, void *);
-__declspec(dllimport) int __cdecl lr_os_fflush(void *);
-__declspec(dllimport) int __cdecl lr_os_fseek(void *, long, int);
-__declspec(dllimport) int __cdecl lr_os_fclose(void *);
+extern "C" __declspec(dllimport) void __stdcall Sleep(unsigned long);
+extern "C" __declspec(dllimport) unsigned long __stdcall GetLastError(void);
+extern "C" __declspec(dllimport) void *__stdcall CreateMutexW(void *, int, const lr_wchar_t *);
+extern "C" __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *, unsigned long);
+extern "C" __declspec(dllimport) int __stdcall ReleaseMutex(void *);
+extern "C" __declspec(dllimport) int __stdcall CloseHandle(void *);
+extern "C" __declspec(dllimport) void *__cdecl malloc(lr_size_t);
+extern "C" __declspec(dllimport) void __cdecl free(void *);
+extern "C" __declspec(dllimport) lr_size_t __cdecl lr_os_fwrite(const void *, lr_size_t, lr_size_t, void *);
+extern "C" __declspec(dllimport) lr_size_t __cdecl lr_os_fread(void *, lr_size_t, lr_size_t, void *);
+extern "C" __declspec(dllimport) int __cdecl lr_os_fflush(void *);
+extern "C" __declspec(dllimport) int __cdecl lr_os_fseek(void *, long, int);
+extern "C" __declspec(dllimport) int __cdecl lr_os_fclose(void *);
 
-__declspec(dllimport) int __cdecl _close(int);
-__declspec(dllimport) int __cdecl _read(int, void *, unsigned);
-__declspec(dllimport) int __cdecl _write(int, const void *, unsigned);
-__declspec(dllimport) long long __cdecl _lseeki64(int, long long, int);
-__declspec(dllimport) int *__cdecl _errno(void);
+extern "C" __declspec(dllimport) int __cdecl _close(int);
+extern "C" __declspec(dllimport) int __cdecl _read(int, void *, unsigned);
+extern "C" __declspec(dllimport) int __cdecl _write(int, const void *, unsigned);
+extern "C" __declspec(dllimport) long long __cdecl _lseeki64(int, long long, int);
+extern "C" __declspec(dllimport) int *__cdecl _errno(void);
 
 static lr_stream *adopt(void *file, int fd)
 {
-    lr_stream *stream = malloc(sizeof(*stream));
+    auto *stream = static_cast<lr_stream *>(malloc(sizeof(lr_stream)));
     if (!stream) {
         *_errno() = 12;
         return 0;
@@ -50,18 +51,20 @@ static lr_stream *adopt(void *file, int fd)
 /* One lock per opaque FILE address in this linked image. Hold the
    directory guard only for lookup, insertion and removal. Never wait for
    a stream or call the allocator while holding the directory guard. */
-static lr_stream *directory;
-static unsigned char busy;
+static constinit lr_stream *directory = nullptr;
+static constinit unsigned char busy = 0;
 
-static void enter(void)
-{
-    while (__atomic_test_and_set(&busy, __ATOMIC_ACQUIRE))
-        Sleep(1);
-}
-
-static void leave(void)
-{
-    __atomic_clear(&busy, __ATOMIC_RELEASE);
+namespace {
+class DirectoryGuard final {
+public:
+    DirectoryGuard() noexcept {
+        while (__atomic_test_and_set(&busy, __ATOMIC_ACQUIRE))
+            Sleep(1);
+    }
+    DirectoryGuard(const DirectoryGuard&) = delete;
+    DirectoryGuard& operator=(const DirectoryGuard&) = delete;
+    ~DirectoryGuard() noexcept { __atomic_clear(&busy, __ATOMIC_RELEASE); }
+};
 }
 
 static lr_stream **locate(void *file)
@@ -79,33 +82,30 @@ static int dispose(lr_stream *stream)
     return released ? 0 : -1;
 }
 
-lr_stream *__cdecl lr_stream_view(void *file)
+extern "C" lr_stream *__cdecl lr_stream_view(void *file)
 {
     if (!file)
         return 0;
-    enter();
-    lr_stream *found = *locate(file);
-    leave();
-    if (found)
-        return found;
-    lr_stream *fresh = adopt(file, -1);
-    if (!fresh)
-        return 0;
-    enter();
-    found = *locate(file);
-    if (!found) {
-        fresh->next = directory;
-        directory = fresh;
+    {
+        DirectoryGuard guard;
+        if (auto *existing = *locate(file))
+            return existing;
     }
-    leave();
-    if (found)
-        dispose(fresh);
-    return found ? found : fresh;
+    Owner<lr_stream, dispose> fresh(adopt(file, -1));
+    if (!fresh.get())
+        return nullptr;
+    // Reverse destruction releases the guard before disposing a losing view.
+    DirectoryGuard guard;
+    if (auto *existing = *locate(file))
+        return existing;
+    fresh.get()->next = directory;
+    directory = fresh.release();
+    return directory;
 }
 
 static lr_stream *unlink_view(void *file, lr_stream *target)
 {
-    enter();
+    DirectoryGuard guard;
     lr_stream **link = &directory;
     if (target) {
         while (*link && *link != target)
@@ -116,11 +116,10 @@ static lr_stream *unlink_view(void *file, lr_stream *target)
     lr_stream *found = *link;
     if (found)
         *link = found->next;
-    leave();
     return found;
 }
 
-lr_stream *lr_standard_channels[3];
+constinit lr_stream *lr_standard_channels[3]{};
 
 static unsigned unpublish(lr_stream *stream)
 {
@@ -143,7 +142,7 @@ unsigned lr_stream_detach_file(void *file)
     return channel;
 }
 
-int __cdecl lr_stream_use_native_position(void *file)
+extern "C" int __cdecl lr_stream_use_native_position(void *file)
 {
     /* Another image can advance this FILE without touching our view.
        Leave the registry, lock and ownership unchanged. */
@@ -155,11 +154,11 @@ int __cdecl lr_stream_use_native_position(void *file)
     return lr_unlock_file(stream);
 }
 
-__declspec(dllimport) int __cdecl _fileno(void *);
-__declspec(dllimport) __INTPTR_TYPE__ __cdecl _get_osfhandle(int);
-__declspec(dllimport) unsigned long __stdcall GetFileType(void *);
+extern "C" __declspec(dllimport) int __cdecl _fileno(void *);
+extern "C" __declspec(dllimport) __INTPTR_TYPE__ __cdecl _get_osfhandle(int);
+extern "C" __declspec(dllimport) unsigned long __stdcall GetFileType(void *);
 
-int __cdecl lr_stream_use_binary_position(void *file)
+extern "C" int __cdecl lr_stream_use_binary_position(void *file)
 {
     if (!file) {
         *_errno() = 22;
@@ -202,12 +201,12 @@ int __cdecl lr_stream_use_binary_position(void *file)
     return status;
 }
 
-void __cdecl lr_stream_forget(void *file)
+extern "C" void __cdecl lr_stream_forget(void *file)
 {
     (void)lr_stream_detach_file(file);
 }
 
-int __cdecl lr_close_standard_files(void)
+extern "C" int __cdecl lr_close_standard_files(void)
 {
     int result = 0;
     for (unsigned i = 0; i < 3; ++i) {
@@ -224,13 +223,15 @@ static int close_detached(lr_stream *stream)
     return dispose(stream) ? -1 : status;
 }
 
-void __cdecl lr_stdio_shutdown(void)
+extern "C" void __cdecl lr_stdio_shutdown(void)
 {
     (void)lr_close_standard_files();
-    enter();
-    lr_stream *entry = directory;
-    directory = 0;
-    leave();
+    lr_stream *entry;
+    {
+        DirectoryGuard guard;
+        entry = directory;
+        directory = nullptr;
+    }
     while (entry) {
         lr_stream *next = entry->next;
         if (entry->owned)
@@ -241,7 +242,7 @@ void __cdecl lr_stdio_shutdown(void)
     }
 }
 
-lr_stream *__cdecl lr_stream_adopt(void *file)
+extern "C" lr_stream *__cdecl lr_stream_adopt(void *file)
 {
     /* Adoption requires exclusive ownership, even for an existing view. */
     lr_stream *stream = lr_stream_view(file);
@@ -252,10 +253,9 @@ lr_stream *__cdecl lr_stream_adopt(void *file)
 
 static void insert_owned(lr_stream *stream)
 {
-    enter();
+    DirectoryGuard guard;
     stream->next = directory;
     directory = stream;
-    leave();
 }
 
 lr_stream *lr_stream_reserve(void)
@@ -275,7 +275,7 @@ void lr_stream_commit(lr_stream *pending, void *file)
     insert_owned(pending);
 }
 
-lr_stream *__cdecl lr_stream_adopt_fd(int fd)
+extern "C" lr_stream *__cdecl lr_stream_adopt_fd(int fd)
 {
     lr_stream *stream = fd >= 0 ? adopt(0, fd) : 0;
     if (stream)
@@ -283,7 +283,7 @@ lr_stream *__cdecl lr_stream_adopt_fd(int fd)
     return stream;
 }
 
-long long __cdecl lr_seek_fd(lr_stream *stream, long long offset, int origin)
+extern "C" long long __cdecl lr_seek_fd(lr_stream *stream, long long offset, int origin)
 {
     if (stream->file) {
         *_errno() = 22;
@@ -291,8 +291,8 @@ long long __cdecl lr_seek_fd(lr_stream *stream, long long offset, int origin)
     }
     if (lr_lock_file(stream))
         return -1;
+    Owner<lr_stream, lr_unlock_file> lock(stream);
     long long absolute = _lseeki64(stream->fd, offset, origin);
-    lr_unlock_file(stream);
     return absolute;
 }
 
@@ -318,7 +318,7 @@ static lr_size_t transfer(int fd, void *dest, const void *source, lr_size_t size
     return done / size;
 }
 
-int __cdecl lr_lock_file(lr_stream *stream)
+extern "C" int __cdecl lr_lock_file(lr_stream *stream)
 {
     unsigned long status = WaitForSingleObject(stream->mutex, ~0UL);
     if (status == 0x80) {
@@ -329,7 +329,7 @@ int __cdecl lr_lock_file(lr_stream *stream)
     return status == 0 ? 0 : -1;
 }
 
-int __cdecl lr_unlock_file(lr_stream *stream)
+extern "C" int __cdecl lr_unlock_file(lr_stream *stream)
 {
     return ReleaseMutex(stream->mutex) ? 0 : -1;
 }
@@ -339,6 +339,7 @@ static lr_size_t stream_io(lr_stream *stream, void *dest, const void *src,
 {
     if (!size || !count || lr_lock_file(stream))
         return 0;
+    Owner<lr_stream, lr_unlock_file> lock(stream);
     lr_size_t items;
     if (!stream->file) {
         items = transfer(stream->fd, dest, src, size, count);
@@ -357,24 +358,24 @@ static lr_size_t stream_io(lr_stream *stream, void *dest, const void *src,
             lr_stream_advance(stream, (long long)bytes, !src && bytes == length);
         }
     }
-    lr_unlock_file(stream);
     return items;
 }
 
-lr_size_t __cdecl lr_fwrite(const void *data, lr_size_t size, lr_size_t count, lr_stream *stream)
+extern "C" lr_size_t __cdecl lr_fwrite(const void *data, lr_size_t size, lr_size_t count, lr_stream *stream)
 {
     return stream_io(stream, 0, data, size, count);
 }
 
-lr_size_t __cdecl lr_fread(void *data, lr_size_t size, lr_size_t count, lr_stream *stream)
+extern "C" lr_size_t __cdecl lr_fread(void *data, lr_size_t size, lr_size_t count, lr_stream *stream)
 {
     return stream_io(stream, data, 0, size, count);
 }
 
-int __cdecl lr_fseek(lr_stream *stream, long offset, int origin)
+extern "C" int __cdecl lr_fseek(lr_stream *stream, long offset, int origin)
 {
     if (lr_lock_file(stream))
         return -1;
+    Owner<lr_stream, lr_unlock_file> lock(stream);
     int status;
     if (!stream->file)
         status = _lseeki64(stream->fd, offset, origin) < 0 ? -1 : 0;
@@ -382,24 +383,23 @@ int __cdecl lr_fseek(lr_stream *stream, long offset, int origin)
         status = lr_seek_binary_locked(stream, stream->file, offset, origin);
     else
         status = lr_os_fseek(stream->file, offset, origin);
-    lr_unlock_file(stream);
     return status;
 }
 
-int __cdecl lr_fflush(lr_stream *stream)
+extern "C" int __cdecl lr_fflush(lr_stream *stream)
 {
     if (lr_lock_file(stream))
         return -1;
+    Owner<lr_stream, lr_unlock_file> lock(stream);
     int status = 0;
     if (stream->read_end >= 0)
         status = lr_seek_binary_locked(stream, stream->file, stream->read_end, 0);
     else if (stream->file)
         status = lr_os_fflush(stream->file);
-    lr_unlock_file(stream);
     return status;
 }
 
-int __cdecl lr_fclose(lr_stream *stream)
+extern "C" int __cdecl lr_fclose(lr_stream *stream)
 {
     /* Remove before the native close can recycle this FILE address. */
     unlink_view(0, stream);

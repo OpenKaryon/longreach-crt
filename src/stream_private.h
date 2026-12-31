@@ -3,6 +3,10 @@
 #define LONGREACH_STREAM_PRIVATE_H
 #include <longreach/stream.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 enum { LR_IOFBF = 0, LR_IONBF = 4, LR_BUFSIZ = 512 };
 __declspec(dllimport) int __cdecl lr_os_setvbuf(void *, char *, int, lr_size_t);
 
@@ -47,4 +51,8 @@ lr_stream *lr_stream_reserve(void);
 void lr_stream_commit(lr_stream *, void *file);
 unsigned lr_stream_detach_file(void *file);
 int lr_seek_binary_locked(lr_stream *, void *, long long, int);
+
+#ifdef __cplusplus
+}
+#endif
 #endif

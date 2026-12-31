@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 #include "stream_private.h"
+#include "owner.hpp"
 
-__declspec(dllimport) int __cdecl lr_os_fseek(void *, long, int);
-__declspec(dllimport) long __cdecl lr_os_ftell(void *);
-__declspec(dllimport) int __cdecl _fileno(void *);
-__declspec(dllimport) long long __cdecl _lseeki64(int, long long, int);
-__declspec(dllimport) int *__cdecl _errno(void);
+extern "C" __declspec(dllimport) int __cdecl lr_os_fseek(void *, long, int);
+extern "C" __declspec(dllimport) long __cdecl lr_os_ftell(void *);
+extern "C" __declspec(dllimport) int __cdecl _fileno(void *);
+extern "C" __declspec(dllimport) long long __cdecl _lseeki64(int, long long, int);
+extern "C" __declspec(dllimport) int *__cdecl _errno(void);
 
 static long long tell_locked(lr_stream *s, void *file)
 {
@@ -64,10 +65,11 @@ int lr_seek_binary_locked(lr_stream *s, void *file, long long offset, int origin
     return 0;
 }
 
-int __cdecl lr_fseeki64(lr_stream *s, long long offset, int origin)
+extern "C" int __cdecl lr_fseeki64(lr_stream *s, long long offset, int origin)
 {
     if (lr_lock_file(s))
         return -1;
+    Owner<lr_stream, lr_unlock_file> lock(s);
     int status;
     if (!s->file) {
         status = _lseeki64(s->fd, offset, origin) < 0 ? -1 : 0;
@@ -83,15 +85,14 @@ int __cdecl lr_fseeki64(lr_stream *s, long long offset, int origin)
     } else {
         status = lr_seek_binary_locked(s, s->file, offset, origin);
     }
-    lr_unlock_file(s);
     return status;
 }
 
-long long __cdecl lr_ftelli64(lr_stream *s)
+extern "C" long long __cdecl lr_ftelli64(lr_stream *s)
 {
     if (lr_lock_file(s))
         return -1;
+    Owner<lr_stream, lr_unlock_file> lock(s);
     long long value = s->file ? tell_locked(s, s->file) : _lseeki64(s->fd, 0, 1);
-    lr_unlock_file(s);
     return value;
 }
