@@ -5,10 +5,10 @@
 #include "character_data.inc"
 #endif
 
-__declspec(dllimport) int *__cdecl _errno(void);
-__declspec(dllimport) void __cdecl free(void *);
+extern "C" __declspec(dllimport) int *__cdecl _errno(void);
+extern "C" __declspec(dllimport) void __cdecl free(void *);
 
-struct lr_label *lr_labels[LR_LABEL_BUCKETS];
+constinit lr_label *lr_labels[LR_LABEL_BUCKETS]{};
 
 int lr_change_locale(int category, unsigned key)
 {
@@ -34,7 +34,7 @@ int lr_change_locale(int category, unsigned key)
     return 1;
 }
 
-void __cdecl lr_locale_shutdown(void)
+extern "C" void __cdecl lr_locale_shutdown(void)
 {
     unsigned long index = __atomic_exchange_n(&lr_locale_slot, LR_NO_SLOT, __ATOMIC_ACQ_REL);
     if (index != LR_NO_SLOT)
@@ -46,14 +46,14 @@ void __cdecl lr_locale_shutdown(void)
     /* All users have stopped. No reads may overlap image shutdown. */
     for (unsigned i = 0; i < LR_LABEL_BUCKETS; ++i) {
         while (lr_labels[i]) {
-            struct lr_label *item = lr_labels[i];
+            lr_label *item = lr_labels[i];
             lr_labels[i] = item->next;
             free(item);
         }
     }
 }
 
-int __cdecl _configthreadlocale(int mode)
+extern "C" int __cdecl _configthreadlocale(int mode)
 {
     if (mode != 0 && mode != _ENABLE_PER_THREAD_LOCALE && mode != _DISABLE_PER_THREAD_LOCALE) {
         _invalid_parameter_handler callback = _get_invalid_parameter_handler();

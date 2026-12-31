@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 #include "locale_private.h"
 
-__declspec(dllimport) char *__cdecl lr_os_setlocale(int, const char *);
-__declspec(dllimport) int *__cdecl _errno(void);
+extern "C" __declspec(dllimport) char *__cdecl lr_os_setlocale(int, const char *);
+extern "C" __declspec(dllimport) int *__cdecl _errno(void);
 
-lr_locale_t __cdecl _get_current_locale(void)
+extern "C" lr_locale_t __cdecl _get_current_locale(void)
 {
     /* The host serializes native process-locale changes. A snapshot of
        an unsupported native selection must fail without a C fallback. */

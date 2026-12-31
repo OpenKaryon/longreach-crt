@@ -3,9 +3,9 @@
 #include "encoding_private.h"
 #include "parameter_private.h"
 
-__declspec(dllimport) int __cdecl lr_os_wctomb(char *, lr_wchar_t);
+extern "C" __declspec(dllimport) int __cdecl lr_os_wctomb(char *, lr_wchar_t);
 
-__declspec(dllimport) int __stdcall WideCharToMultiByte(
+extern "C" __declspec(dllimport) int __stdcall WideCharToMultiByte(
     unsigned, unsigned long, const lr_wchar_t *, int, char *, int, const char *, int *);
 
 unsigned lr_encode_scalar(unsigned cp, unsigned point, char bytes[4])
@@ -35,8 +35,8 @@ unsigned lr_encode_scalar(unsigned cp, unsigned point, char bytes[4])
     return substituted ? 0 : (unsigned)n;
 }
 
-int __cdecl wcrtomb_s(lr_size_t *written, char *out, lr_size_t capacity,
-                      lr_wchar_t unit, struct lr_mbstate *state)
+extern "C" int __cdecl wcrtomb_s(lr_size_t *written, char *out, lr_size_t capacity,
+                      lr_wchar_t unit, lr_mbstate *state)
 {
     (void)state;
     if (!written)

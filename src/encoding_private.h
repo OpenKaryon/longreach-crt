@@ -3,6 +3,10 @@
 #define LONGREACH_ENCODING_PRIVATE_H
 #include "locale_private.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 __declspec(dllimport) int __stdcall MultiByteToWideChar(unsigned, unsigned long, const char *,
                                                       int, lr_wchar_t *, int);
 
@@ -20,4 +24,7 @@ static inline int decode_byte(unsigned cp, unsigned char byte, lr_wchar_t *unit)
     return MultiByteToWideChar(cp, 8, &data, 1, unit, 1);
 }
 
+#ifdef __cplusplus
+}
+#endif
 #endif

@@ -23,7 +23,11 @@ struct lr_locale {
 };
 
 enum { LR_REGION_COUNT = 7, LR_LOCALE_NAME = 128, LR_LOCALE_INPUT = 224 };
+#ifdef __cplusplus
 static_assert(LR_REGION_COUNT <= 8 && LR_LC_TIME == 5, "locale key layout");
+#else
+_Static_assert(LR_REGION_COUNT <= 8 && LR_LC_TIME == 5, "locale key layout");
+#endif
 struct lr_class_table { unsigned short flags[257]; };
 extern const struct lr_class_table lr_initial_class;
 extern const struct lr_region lr_regions[];

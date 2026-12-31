@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "locale_private.h"
 
-__declspec(dllimport) unsigned __stdcall GetACP(void);
-__declspec(dllimport) unsigned long __stdcall GetUserDefaultLCID(void);
+extern "C" __declspec(dllimport) unsigned __stdcall GetACP(void);
+extern "C" __declspec(dllimport) unsigned long __stdcall GetUserDefaultLCID(void);
 
 struct language {
     const char *tag, *legacy, *page;
@@ -10,7 +10,7 @@ struct language {
     unsigned acp;
 };
 
-static const struct language supported[] = {
+static constexpr language supported[] = {
     {"en-US", "English_United States", "1252", 0x0409, 1252},
     {"ru-RU", "Russian_Russia", "1251", 0x0419, 1251},
     {"ja-JP", "Japanese_Japan", "932", 0x0411, 932}

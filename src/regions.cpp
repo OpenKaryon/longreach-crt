@@ -2,7 +2,7 @@
 #include "locale_private.h"
 
 #define REGION(name, lcid, cp) {name, L##name, lcid, cp}
-const struct lr_region lr_regions[] = {
+constinit const lr_region lr_regions[] = {
     REGION("C", 0, 0),
     REGION("en-US.1252", 0x0409, 1252),
     REGION("ru-RU.1251", 0x0419, 1251),
@@ -13,8 +13,8 @@ const struct lr_region lr_regions[] = {
 };
 #undef REGION
 
-_Static_assert(sizeof(lr_regions) / sizeof(*lr_regions) == LR_REGION_COUNT, "region count");
+static_assert(sizeof(lr_regions) / sizeof(*lr_regions) == LR_REGION_COUNT, "region count");
 
-const char *const lr_category_labels[] = {
+constinit const char *const lr_category_labels[] = {
     "", "LC_COLLATE=", "LC_CTYPE=", "LC_MONETARY=", "LC_NUMERIC=", "LC_TIME="
 };

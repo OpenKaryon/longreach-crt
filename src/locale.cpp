@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MIT
 #include "locale_private.h"
 
-__declspec(dllimport) int *__cdecl _errno(void);
-__declspec(dllimport) void *__cdecl malloc(lr_size_t);
-__declspec(dllimport) void __cdecl free(void *);
+extern "C" __declspec(dllimport) int *__cdecl _errno(void);
+extern "C" __declspec(dllimport) void *__cdecl malloc(lr_size_t);
+extern "C" __declspec(dllimport) void __cdecl free(void *);
 
 lr_locale_t lr_copy_locale(unsigned key)
 {
-    lr_locale_t locale = malloc(sizeof(*locale));
+    auto *locale = static_cast<lr_locale_t>(malloc(sizeof(lr_locale)));
     if (locale)
         locale->key = key;
     return locale;
 }
 
-lr_locale_t __cdecl _create_locale(int category, const char *name)
+extern "C" lr_locale_t __cdecl _create_locale(int category, const char *name)
 {
     unsigned key;
     if (!lr_parse_locale(category, name, &key)) {
@@ -23,7 +23,7 @@ lr_locale_t __cdecl _create_locale(int category, const char *name)
     return lr_copy_locale(key);
 }
 
-lr_locale_t __cdecl _wcreate_locale(int category, const lr_wchar_t *name)
+extern "C" lr_locale_t __cdecl _wcreate_locale(int category, const lr_wchar_t *name)
 {
     char key[LR_LOCALE_INPUT];
     if (name && lr_ascii_name(key, name))
@@ -32,7 +32,7 @@ lr_locale_t __cdecl _wcreate_locale(int category, const lr_wchar_t *name)
     return 0;
 }
 
-void __cdecl _free_locale(lr_locale_t locale)
+extern "C" void __cdecl _free_locale(lr_locale_t locale)
 {
     free(locale);
 }

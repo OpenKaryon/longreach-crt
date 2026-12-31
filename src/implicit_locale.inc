@@ -2,8 +2,8 @@
 #include "parameter_private.h"
 #include "date_private.h"
 
-__declspec(dllimport) void *__cdecl malloc(lr_size_t);
-__declspec(dllimport) void __cdecl free(void *);
+extern "C" __declspec(dllimport) void *__cdecl malloc(lr_size_t);
+extern "C" __declspec(dllimport) void __cdecl free(void *);
 
 static int append_label(char **dest, char *end, const char *text)
 {
@@ -44,7 +44,7 @@ static const struct lr_label *mixed_name(unsigned key)
             }
         }
         if (!fresh) {
-            fresh = malloc(sizeof(*fresh));
+            fresh = static_cast<lr_label *>(malloc(sizeof(*fresh)));
             if (!fresh) {
                 *_errno() = 12;
                 return 0;

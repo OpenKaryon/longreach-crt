@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "encoding_private.h"
 
-__declspec(dllimport) int __stdcall IsDBCSLeadByteEx(unsigned, unsigned char);
-__declspec(dllimport) int *__cdecl _errno(void);
+extern "C" __declspec(dllimport) int __stdcall IsDBCSLeadByteEx(unsigned, unsigned char);
+extern "C" __declspec(dllimport) int *__cdecl _errno(void);
 
 unsigned lr_decode_scalar(unsigned cp, const char *src, lr_size_t limit, unsigned *point)
 {
@@ -41,7 +41,7 @@ unsigned lr_decode_scalar(unsigned cp, const char *src, lr_size_t limit, unsigne
     return n;
 }
 
-int __cdecl _mbtowc_l(lr_wchar_t *out, const char *src, lr_size_t count, lr_locale_t locale)
+extern "C" int __cdecl _mbtowc_l(lr_wchar_t *out, const char *src, lr_size_t count, lr_locale_t locale)
 {
     if (!src || !count)
         return 0;

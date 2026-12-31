@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "locale_private.h"
 
-__declspec(dllimport) int *__cdecl _errno(void);
+extern "C" __declspec(dllimport) int *__cdecl _errno(void);
 
-const char *__cdecl lr_set_ctype(const char *name)
+extern "C" const char *__cdecl lr_set_ctype(const char *name)
 {
     if (!name)
         return lr_current_ctype()->name;

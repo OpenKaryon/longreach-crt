@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "locale_private.h"
 
-unsigned lr_global_key;
+constinit unsigned lr_global_key = 0;
 
 unsigned lr_thread_key(unsigned long index)
 {

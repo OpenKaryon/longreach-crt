@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 #include "encoding_private.h"
 
-__declspec(dllimport) int __stdcall GetStringTypeW(unsigned long, const lr_wchar_t *, int,
+extern "C" __declspec(dllimport) int __stdcall GetStringTypeW(unsigned long, const lr_wchar_t *, int,
                                                   unsigned short *);
 
-static int classify(unsigned c, const struct lr_region *region)
+static int classify(unsigned c, const lr_region *region)
 {
     if (c >= 128 && region->cp && c != 0xffff) {
         lr_wchar_t unit = (lr_wchar_t)c;
@@ -36,61 +36,61 @@ int lr_wide_properties(lr_wint_t c, lr_locale_t locale)
     return classify(c, lr_ctype(locale));
 }
 
-int __cdecl _isctype_l(int c, int mask, lr_locale_t locale)
+extern "C" int __cdecl _isctype_l(int c, int mask, lr_locale_t locale)
 {
-    const struct lr_region *region = lr_ctype(locale);
+    const lr_region *region = lr_ctype(locale);
     lr_wchar_t unit;
     if ((unsigned)c > 255 || !decode_byte(region->cp, (unsigned char)c, &unit))
         return 0;
     return classify(unit, region) & mask;
 }
 
-int __cdecl _iswctype_l(lr_wint_t c, unsigned short mask, lr_locale_t locale)
+extern "C" int __cdecl _iswctype_l(lr_wint_t c, unsigned short mask, lr_locale_t locale)
 {
     return lr_wide_properties(c, locale) & mask;
 }
 
-int __cdecl _iswalpha_l(lr_wint_t c, lr_locale_t locale)
+extern "C" int __cdecl _iswalpha_l(lr_wint_t c, lr_locale_t locale)
 {
     return lr_wide_properties(c, locale) & LR_ALPHA;
 }
 
-int __cdecl _iswcntrl_l(lr_wint_t c, lr_locale_t locale)
+extern "C" int __cdecl _iswcntrl_l(lr_wint_t c, lr_locale_t locale)
 {
     return lr_wide_properties(c, locale) & LR_CONTROL;
 }
 
-int __cdecl _iswdigit_l(lr_wint_t c, lr_locale_t locale)
+extern "C" int __cdecl _iswdigit_l(lr_wint_t c, lr_locale_t locale)
 {
     return lr_wide_properties(c, locale) & LR_DIGIT;
 }
 
-int __cdecl _iswlower_l(lr_wint_t c, lr_locale_t locale)
+extern "C" int __cdecl _iswlower_l(lr_wint_t c, lr_locale_t locale)
 {
     return lr_wide_properties(c, locale) & LR_LOWER;
 }
 
-int __cdecl _iswprint_l(lr_wint_t c, lr_locale_t locale)
+extern "C" int __cdecl _iswprint_l(lr_wint_t c, lr_locale_t locale)
 {
     return lr_wide_properties(c, locale) & (LR_ALPHA | LR_DIGIT | LR_PUNCT | LR_BLANK);
 }
 
-int __cdecl _iswpunct_l(lr_wint_t c, lr_locale_t locale)
+extern "C" int __cdecl _iswpunct_l(lr_wint_t c, lr_locale_t locale)
 {
     return lr_wide_properties(c, locale) & LR_PUNCT;
 }
 
-int __cdecl _iswspace_l(lr_wint_t c, lr_locale_t locale)
+extern "C" int __cdecl _iswspace_l(lr_wint_t c, lr_locale_t locale)
 {
     return lr_wide_properties(c, locale) & LR_SPACE;
 }
 
-int __cdecl _iswupper_l(lr_wint_t c, lr_locale_t locale)
+extern "C" int __cdecl _iswupper_l(lr_wint_t c, lr_locale_t locale)
 {
     return lr_wide_properties(c, locale) & LR_UPPER;
 }
 
-int __cdecl _iswxdigit_l(lr_wint_t c, lr_locale_t locale)
+extern "C" int __cdecl _iswxdigit_l(lr_wint_t c, lr_locale_t locale)
 {
     return lr_wide_properties(c, locale) & LR_HEX;
 }
