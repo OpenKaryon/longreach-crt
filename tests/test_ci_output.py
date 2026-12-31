@@ -17,6 +17,15 @@ class WindowsOutput(unittest.TestCase):
                 self.assertEqual(check_output("native_locale", [line, "OK"], ["OK"]), 1)
         self.assertEqual(check_output("positive", ["OK"], ["OK"]), 0)
 
+    def test_file_page_control(self):
+        for page in ("ANSI", "OEM"):
+            line = "OEM control: native fopen/_open selected " + page
+            self.assertEqual(check_output("find_time", [line, "OK"], ["OK"]), 0)
+        for lines in (["OK"], [line, line, "OK"], ["OEM control: unknown", "OK"],
+                      ["OK", line], [line]):
+            with self.subTest(lines=lines), self.assertRaises(ValueError):
+                check_output("find_time", lines, ["OK"])
+
     def test_unexpected_or_duplicate(self):
         skip = "SKIP native UTF-8 locale unavailable"
         for stem, lines in (("native_locale", [skip, skip, "OK"]),

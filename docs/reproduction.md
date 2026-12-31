@@ -123,8 +123,12 @@ x86 aliases, all eight timestamp and size layouts, lossless wide
 names and an explicit code page that
 differs from the system ANSI page. On 1251/866 and 1252/437 it creates
 two names corresponding to byte 0x80 and checks search and status sizes
-against bytes read via system fopen and _open. Other page pairs omit
-this two-file fixture. The explicit page check runs on all hosts.
+against an independent wide open. Native fopen and _open must agree
+on the literal and on the returned bytes. The program reports which
+file the native CRT selected in OEM mode. The CI parser requires
+exactly one such observation before the success message. Hosts with
+other page pairs omit this fixture and cannot qualify it in CI.
+The explicit page check runs on all hosts.
 The same program compares native and adapted status for a file held
 without sharing, after close, and for wildcard patterns. It imports the
 system _findfirst64, _stat64 and _wstat64 as independent controls.

@@ -68,6 +68,12 @@ def check_output(stem, lines, expected):
             skipped += 1
         else:
             output.append(line)
+    if stem == "find_time":
+        controls = {"OEM control: native fopen/_open selected OEM",
+                    "OEM control: native fopen/_open selected ANSI"}
+        if not output or output[0] not in controls:
+            raise ValueError(("missing native OEM control", lines))
+        output = output[1:]
     if output != expected:
         raise ValueError(("output mismatch", stem, expected, lines))
     return skipped

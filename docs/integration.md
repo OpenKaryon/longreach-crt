@@ -174,9 +174,12 @@ to retain the full date. This rule applies to search records only.
 With LR C selected, narrow search, stat and utime follow the process file
 API mode. In ANSI mode they use the system ANSI page. In OEM mode the
 search uses wide APIs and converts both the pattern and result using
-GetOEMCP. System fopen and _open then interpret representable names on
-the same page. Keep the process mode and LR encoding stable through
-enumeration and reopening.
+GetOEMCP. System fopen and _open followed the OEM page on the tested
+XP, Windows 7 and Windows 11 installations. On the Windows Server 2022
+CI host both used ANSI even in OEM mode. The same bytes can identify
+different files. Use wide enumeration and wide opening for reliable
+identity across system CRT versions. Keep the process mode and LR
+encoding stable through enumeration and reopening.
 
 A named LR locale keeps its own page across mode changes. When that
 page differs from the native file page, passing a narrow result to

@@ -163,9 +163,17 @@ static int reopen(int expected, const lr_wchar_t *wide)
     int unit = file ? native_get(file) : -1;
     int closed = file ? native_close(file) : -1;
     int wanted = 'A' + expected - 1;
-    int status = check_observation(&returned, wanted);
-    if (!status) status = check_observation(&original, wanted);
-    if (!status && (closed || unit != wanted)) status = 224;
+    // LR uses the process file page. Verify it by exact wide identity.
+    // Some system CRTs still use ACP in OEM mode even on the literal.
+    // Both narrow APIs must agree before and after the LR lookup.
+    int status = (closed || unit != wanted || !!AreFileApisANSI() != (expected == 2)) ? 224 : 0;
+    int native = expected == 1 && original.byte == 'B' ? 'B' : wanted;
+    if (!status) status = check_observation(&original, native);
+    if (!status) status = check_observation(&returned, native);
+    if (!status && expected == 1 &&
+        puts(native == 'A' ? "OEM control: native fopen/_open selected OEM" :
+                             "OEM control: native fopen/_open selected ANSI") < 0)
+        status = 225;
     if (status) {
         char line[192];
         if (native_snprintf(line, sizeof(line),
