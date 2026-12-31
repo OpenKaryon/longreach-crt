@@ -30,10 +30,16 @@ def build(output, name, spec, security=False):
         calls = {"_strcoll_l", "_wcscoll_l", "_strxfrm_l", "_wcsxfrm_l", "_sscanf_l", "_iswctype_l"}
         prefix = "_" if spec["bits"] == 32 else ""
         for language in ("c", "c++"):
+            mode = ["-x", language, "-std=" + ("c11" if language == "c" else "c++17")]
+            base = [f for f in flags if f != "-std=c11"] + mode
+            invoke(work, "clang", *base, ROOT / "tests/owner_header.c", "-o", "owner.obj")
+            ConsumerProfile(spec).check_objects(invoke, work, ["owner.obj"])
+            cleanup = {prefix + "lr_" + part + "_shutdown" for part in ("thread", "stdio", "locale")}
+            if symbols(work, "--undefined-only", ["owner.obj"]) != cleanup:
+                raise ValueError(("installed owner header", language))
             for indirect in (False, True):
                 obj = "locale-header-%s-%d.obj" % (language.replace("+", "p"), indirect)
-                options = [f for f in flags if f != "-std=c11"]
-                options += ["-x", language, "-std=" + ("c11" if language == "c" else "c++17")]
+                options = base.copy()
                 if indirect:
                     options.append("-DLR_LOCALE_INDIRECT")
                 invoke(work, "clang", *options, ROOT / "tests/locale_header.c", "-o", obj)

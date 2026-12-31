@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "owner.hpp"
 #include "path_variant.h"
+#ifdef LR_P3_LCONV
+#include "import_private.h"
+#endif
 
 extern "C" __declspec(dllimport) unsigned long __stdcall GetFullPathNameW(
     const lr_wchar_t *, unsigned long, lr_wchar_t *, lr_wchar_t **);
@@ -70,3 +73,9 @@ extern "C" int __cdecl _wstat64i32(const lr_wchar_t *path, lr_stat64i32 *out)
 {
     return lr_status_as<_wstat64, lr_project64i32>(path, out);
 }
+
+#ifdef LR_P3_LCONV
+// MinGW 13 declares _wstat as an imported _wstat64i32. Keep its slot
+// beside the direct definition so both spellings share one implementation.
+LR_BIND(_wstat64i32);
+#endif

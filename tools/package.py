@@ -109,7 +109,13 @@ def check_abi(name, defined, references, frame, work, members):
     Keep the host stack probe separate from system imports.
     """
     contract = json.loads((ROOT / "tests/abi.json").read_text())["targets"][name]
-    for key, names in (("definitions", defined), ("system_references", references)):
+    # Require the MinGW 13 slot and verify every pre-existing name against
+    # the unchanged C baseline, including the original per-object owners.
+    added = contract.get("additional_definitions", {})
+    original = list(defined)
+    for symbol in added:
+        original.remove(symbol)
+    for key, names in (("definitions", original), ("system_references", references)):
         actual = hashlib.sha256("\n".join(names).encode("utf-8")).hexdigest()
         if contract[key] != actual:
             raise ValueError((name, key, "ABI drift", actual))
@@ -117,7 +123,11 @@ def check_abi(name, defined, references, frame, work, members):
     # A kit-wide set cannot detect a symbol moving between archive members.
     for kind in ("defined", "undefined"):
         rows = invoke(work, "llvm-nm", "-g", "-A", "-j", "--" + kind + "-only", *sorted(members))
-        actual = hashlib.sha256("\n".join(sorted(rows.splitlines())).encode()).hexdigest()
+        lines = rows.splitlines()
+        if kind == "defined":
+            for symbol, owner in added.items():
+                lines.remove(owner + ": " + symbol)
+        actual = hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()
         if contract["member_" + kind] != actual:
             raise ValueError((name, "object symbol drift", kind, actual))
     if contract["external_frame"] != frame:

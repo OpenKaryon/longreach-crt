@@ -2,6 +2,9 @@
   "baseline": "ef587f54f268312af6d8c2cd99133d341f70f06a",
   "targets": {
     "win7-x64-mingw13": {
+      "additional_definitions": {
+        "__imp__wstat64i32": "pathstat.obj"
+      },
       "definitions": "82c84e20a5c5dd9852b3594b1f50dc91eac65dd94980f283d02f52f78415034e",
       "external_frame": "___chkstk_ms",
       "member_defined": "24ccd2e50e1318bf544edac617642565c1a0cf58cb468a315ece4e1c11eb094d",

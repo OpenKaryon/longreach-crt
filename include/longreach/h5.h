@@ -13,6 +13,9 @@ void __cdecl lr_thread_detach(void);
 /* On the owner thread outside DllMain, after all workers have joined.
    Follow with lr_stdio_shutdown and lr_locale_shutdown before unloading. */
 void __cdecl lr_thread_shutdown(void);
+/* Keep owner cleanup usable alongside native FILE and _locale_t headers. */
+void __cdecl lr_stdio_shutdown(void);
+void __cdecl lr_locale_shutdown(void);
 
 #ifdef __cplusplus
 }

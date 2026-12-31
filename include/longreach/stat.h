@@ -15,7 +15,7 @@ LR_METADATA_API int __cdecl _stat32i64(const char *path, struct lr_stat32i64 *re
     LR_METADATA_TIME32(_stati64);
 int __cdecl _wstat32i64(const lr_wchar_t *path, struct lr_stat32i64 *result);
 int __cdecl _stat64i32(const char *path, struct lr_stat64i32 *result);
-/* The tagged P3 supplement owns this additional pointer. */
+/* The MinGW 13 compact profile provides this additional import slot. */
 #ifdef LR_P3_STAT_INDIRECT
 #if !defined(__MINGW32__) || LR_FILE_TIME_BITS != 64 || LR_FILE_OFFSET_BITS != 64
 #error The P3 status pointer requires GNU time64 and off64

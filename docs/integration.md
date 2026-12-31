@@ -38,6 +38,11 @@ WEOF ambiguity even on a borrowed binary FILE. A line can end early
 with no ferror indication. Single-unit operations retain the system
 return convention in both modes.
 
+Include longreach/h5.h alone for the detach and shutdown declarations.
+Keep longreach/locale.h separate from native headers that declare the
+same C names using a different _locale_t. The MinGW 13 profile supplies
+the _wstat64i32 import slot as well as the direct function.
+
 Call lr_thread_detach on each participating worker after its last use of
 this image, including host TLS destructors that call into it. Restore
 private locale changes within pooled tasks. Do not automatically detach
