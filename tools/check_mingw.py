@@ -31,6 +31,19 @@ def check(output, target, driver):
     imported = spec["bits"] == 32 or profile.lconv_size == 152
     expected = {("__imp_" if imported else "") + prefix + n for n in status}
     expected.update(prefix + n for n in ("getwc", "putwc", "fgetwc", "fputwc"))
+    # The GNU headers redirect the unsuffixed names by time width.
+    # time32 has two different i64 spellings. Both time64 SDKs call
+    # the 64i32 entry points directly and import the full 64-bit ones.
+    search_imports = {"_findclose"}
+    for op in ("first", "next"):
+        if spec["bits"] == 32:
+            search_imports.update(("_find" + op, "_wfind" + op,
+                                   "_find" + op + "32i64", "_wfind" + op + "i64"))
+        else:
+            for stem in ("_find", "_wfind"):
+                expected.add(stem + op + "64i32")
+                search_imports.add(stem + op + "64")
+    expected.update("__imp_" + prefix + n for n in search_imports)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "kit"
         shutil.copytree(kit, work)
