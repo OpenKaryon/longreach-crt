@@ -17,6 +17,7 @@ FUNCTIONAL = {
     "positive": "positive checks",
     "binary_large": "large binary FILE",
     "file_modes": "native FILE modes",
+    "find_time": "directory times",
     "native_locale": "native locale boundary",
     "seek_failure": "failed seek position",
     "stdio_lines": "wide lines",

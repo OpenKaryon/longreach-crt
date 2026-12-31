@@ -110,7 +110,9 @@ The GNU difftime paths accept epoch zero on either side, as observed in
 system msvcrt.dll. Negative timestamps still use the invalid-argument path.
 
 The unsigned 32-bit find size is the low DWORD. Use a 64-bit size record
-for the actual length. This does not extend the range of time32 fields.
+for the actual length. A time32 search reports -1 for each timestamp
+outside its range and continues enumerating entries. Use a time64 search
+to retain the full date. This rule applies to search records only.
 Default narrow searches take the spelling returned by the Windows ANSI
 file APIs. The OS may return a lossy name, including question marks.
 Never use such a spelling to identify or reopen a file unambiguously.

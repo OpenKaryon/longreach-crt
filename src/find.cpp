@@ -41,9 +41,13 @@ static int convert(struct match *match, const struct search_data *data,
     match->created = lr_file_seconds(data->created);
     match->accessed = lr_file_seconds(data->accessed);
     match->written = lr_file_seconds(data->written);
-    if (time32 && (match->created > 2147483647LL || match->accessed > 2147483647LL ||
-                   match->written > 2147483647LL))
-        return lr_file_error(34);
+    // A time32 search still returns the entry. Only the overflowing
+    // timestamp becomes unavailable, as in the native x86 find record.
+    if (time32) {
+        if (match->created > 2147483647LL) match->created = -1;
+        if (match->accessed > 2147483647LL) match->accessed = -1;
+        if (match->written > 2147483647LL) match->written = -1;
+    }
     if (!size32 && data->high > 0x7fffffffUL)
         return lr_file_error(34);
     /* Legacy find records expose the unsigned low DWORD even on large

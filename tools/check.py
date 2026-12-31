@@ -81,10 +81,17 @@ def build(output, name, spec, security=False):
         invoke(work, "clang", *flags, ROOT / "tests/native_locale.c", "-o", "native_locale.obj")
         invoke(work, "lld-link", *common, "/entry:native_locale_entry", "/out:native_locale.exe",
                "/map:native_locale.map", "native_locale.obj", "frame.obj", "test-system.lib", "@link.rsp")
-        for probe in ("file_modes", "binary_large"):
+        # The internal error mapping unit uses source headers. All other
+        # clients, including the directory test itself, use installed files.
+        invoke(work, "clang", *flags, "-idirafter", ROOT / "include",
+               ROOT / "tests/path_errors.c", "-o", "path_errors.obj")
+        ConsumerProfile(spec).check_objects(invoke, work, ["path_errors.obj"])
+        for probe in ("file_modes", "binary_large", "find_time"):
+            extra = ["path_errors.obj"] if probe == "find_time" else []
             invoke(work, "clang", *flags, ROOT / ("tests/" + probe + ".c"), "-o", probe + ".obj")
             invoke(work, "lld-link", *common, "/entry:" + probe + "_entry", "/out:" + probe + ".exe",
-                   "/map:" + probe + ".map", probe + ".obj", "frame.obj", "test-system.lib", "test-kernel.lib", "@link.rsp")
+                   "/map:" + probe + ".map", probe + ".obj", *extra, "frame.obj",
+                   "test-system.lib", "test-kernel.lib", "@link.rsp")
         invoke(work, "clang", *flags, ROOT / "tests/wide_ctype.c", "-o", "wide_ctype.obj")
         invoke(work, "clang", *flags, "-DLR_LOCALE_INDIRECT", "-Dwide_ctype_check=wide_ctype_indirect",
                ROOT / "tests/wide_ctype.c", "-o", "wide_ctype_iat.obj")
@@ -97,7 +104,7 @@ def build(output, name, spec, security=False):
         allowed["kernel32.dll"].update(kernel_sizes)
         record = dict(target=spec["gnu"], subsystem=spec["subsystem"], sha256={}, imports={})
         probes = ["positive", "wcsnlen", "stdio_lines", "seek_failure", "native_locale",
-                  "file_modes", "binary_large", "wide_ctype"]
+                  "file_modes", "binary_large", "wide_ctype", "find_time"]
         if security:
             invoke(work, "clang", *flags, ROOT / "tests/security/windows.c", "-o", "security.obj")
             ConsumerProfile(spec).check_objects(invoke, work, ["security.obj"])

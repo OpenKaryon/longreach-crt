@@ -32,7 +32,8 @@ static inline int lr_file_invalid(int error)
 static inline int lr_io_failure(unsigned long code)
 {
     switch (code) {
-    case 2: case 3: case 15: case 18: case 53: return lr_file_error(2);
+    case 2: case 3: case 15: case 18:
+    case 53: case 67: case 161: return lr_file_error(2); // Path or network name unavailable.
     case 5: case 19: case 32: case 33: return lr_file_error(13);
     case 6: return lr_file_error(9);
     case 8: case 14: return lr_file_error(12);
