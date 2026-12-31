@@ -1,5 +1,20 @@
 # Review dispositions for the compact layer
 
+## C++23 review of ce716d2
+
+| Finding | Disposition |
+| --- | --- |
+| Arithmetic beyond the lconv header | Address narrow and aligned wide strings from the original allocation. Check alignment, lifetime and values of the extended view. |
+| Japanese categories missing on XP | Query native support per category. Require both mixed monetary views if available. Always run additional mixed views with installed Western and Russian locales. |
+| ABI checks based on aggregate names | Preserve the definition and reference sets for each C11 object. Check pointer width and long double layout on both sides, with an exact x87 scan in a C client. |
+| Missing stat paths | Exercise stat, wstat and fstat on the same small and large files. Compare sizes, mode and timestamps. |
+| Wide lines without binary tracking | Keep native behavior, compare both directions with direct system calls and document the opt-in below. |
+| Borrowed FILE retained after a test close | Release the first append fixture view before closing the system FILE. |
+| Internal C++ function names | Apply the static provider checks to demangled function names in addition to raw names. |
+| Optional provider metadata | Verify the SHA-256 of wcsnlen.json independently of the archive digest. |
+
+See [verification](verification.md) for the runs and remaining coverage limits.
+
 ## Follow-up to 93bb92d
 
 Native tests of GNU callers supersede the earlier decision about zero

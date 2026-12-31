@@ -8,6 +8,12 @@
 - Check external names and system references against the C11 baseline.
   Reject dynamic initialization, static destructors and compiler TLS in
   implementation objects.
+- Lay out the MinGW 13 lconv strings relative to the allocation base.
+  Keep native ownership and the existing per-thread view lifetime.
+- Check external names per object, demangled internal function names,
+  the optional provider manifest and the x87 payload in a C caller.
+- Exercise stat layouts and native wide-line parity. Report unsupported
+  locale categories separately from mandatory mixed-category checks.
 
 - Follow the native character locale in wcrtomb_s and preserve the
   independent explicit locale API.

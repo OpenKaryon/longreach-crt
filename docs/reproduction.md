@@ -28,6 +28,13 @@ the C11 manifest at ef587f5. The digest covers UTF-8 names separated by LF
 without a final newline. The host stack probe is a separate field. Do not
 refresh these values for a source-only migration.
 
+The per-member digests also cover the original C11 object assignments.
+For each core kit, sort the output lines of llvm-nm -g -A -j with
+--defined-only or --undefined-only on the bare object filenames. Keep
+the filename prefix. Use the same LF framing as above. Separately, the
+static definition check examines both raw COFF names and demangled
+function names, including local C++ helpers.
+
 The package source includes only original MIT code and the host audit
 tools identified in provenance.json. The Python interpreter and LLVM
 toolchain have their own licensing obligations. Neither their runtime
@@ -44,7 +51,9 @@ Results from an earlier application binary do not qualify a replacement.
 
 Each optional package is under /output/wcsnlen/TARGET. Link its
 longreach-h5-wcsnlen.lib before @link.rsp and keep exactly one provider.
-The optional archive has its own reference digest and provider check.
+The optional archive and wcsnlen.json have separate reference digests.
+Verification covers the target, ABI and implementation flags as well as
+the provider and file hashes.
 
 ## Positive consumer checks
 
@@ -65,6 +74,14 @@ probes check all four retained _l collate declarations, _sscanf_l and
 _iswctype_l. wide_ctype.exe checks direct and imported generic classification
 against the existing predicates, including WEOF and high code units.
 
+The scan probe checks the GNU long double layout and the ten significant
+x87 bytes for 1 + 2^-60. The large-file probe compares sizes, modes and
+timestamps across narrow paths, wide paths and file descriptors. It tests
+all four layouts on a small file and both 64-bit size layouts at 5 GiB + 5.
+The wide-line probe compares native-mode results, file position, flags
+and contents with direct calls into msvcrt.dll. Its separate tracked
+binary checks require the full 0xffff round trip.
+
 The linker output is checked for its target PE version, actual DLLs and
 import names, AMD64 entrypoint unwind records and ABI tags. The package
 proof additionally requires unwind for the non-leaf memmove_s function.
@@ -75,10 +92,12 @@ Each must print its success line and return zero. file_modes.exe creates
 lr-file-modes.dat with CREATE_NEW, and binary_large.exe creates
 lr-binary-large.dat with CREATE_NEW and requires sparse-file support.
 Run from a writable empty directory without either name; existing files
-are never replaced. Large-file cases allocate sparse logical positions,
-not several GiB of content. Native UTF-8 locale rejection is reported as
-unsupported rather than passed coverage. An unsupported native name must
-not silently select an LR C locale.
+are never replaced. The test reopens the sparse seed without truncation.
+Record any SKIP lines from native_locale.exe separately. Native Japanese
+LC_CTYPE and LC_MONETARY support can differ, as can acceptance of UTF-8
+by LC_ALL and LC_CTYPE. Unsupported categories do not count as coverage.
+The mixed English/Russian and Russian/German views remain mandatory.
+An unsupported native name must not silently select an LR C locale.
 
 The GitHub source workflow is manual. No workflow runs merely from adding
 this file. Security test suites are reserved for separately authorized

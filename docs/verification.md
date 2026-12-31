@@ -1,6 +1,6 @@
 # Candidate verification
 
-## Freestanding C++23 candidate
+## Freestanding C++23 review follow-up
 
 The current tests/reference.json covers the three LLVM 21.1.8 packages
 built at /project. The C11 reference for this migration is ef587f5.
@@ -9,9 +9,9 @@ probes and startup as before. No C++ runtime library enters the kits.
 
 | Target | Objects | External definitions | libraries.json SHA-256 |
 | --- | ---: | ---: | --- |
-| xp-x86 | 58 | 344 | `df478db65f50f2cf4ea3d995928d6e09e1ad6865d6e5b90d6284001b68bb04c8` |
-| xp-x64 | 56 | 331 | `d5c6f046b47b5fb5737deb208f2b2283f52fb1edc87509f491442bb9c1487207` |
-| win7-x64-mingw13 | 57 | 333 | `8a76172114a6212a8841f83892f9d46726fa52e5a5c2544d36d533a941cbe998` |
+| xp-x86 | 58 | 344 | `bb9d666dca67fbc311f07af8f0eeb657d8d5d8613f9799de820554a888e92ed5` |
+| xp-x64 | 56 | 331 | `22ff19c21b7f47db73561f5a536e3d8e1e0704231cdf97a03882a00ada96c4bb` |
+| win7-x64-mingw13 | 57 | 333 | `925d0283bd488735410db77b33d13638213b658cc81410a813ec59f1b3ef25db` |
 
 The counts exclude the optional wcsnlen archive. The installed headers,
 response files and OS import libraries match the C11 packages byte for
@@ -19,11 +19,38 @@ byte. Comparing external names per object, including wcsnlen, found the
 same definitions and undefined references. Linker and ABI checks passed
 on all three profiles.
 
-The same eight positive programs per profile were linked against both
-implementations. All 48 runs returned zero on Windows 11 build 26200.
-The host CRT rejected the native UTF-8 selection in both implementations.
-These runs do not qualify the new packages on XP, Windows 7 or Wine.
-Full consumer SDKs were outside this comparison.
+Compared with ce716d2, the Win7 consumer archive changed in h5_lconv.obj.
+The XP libraries are byte-identical. All three package manifests changed
+because they record the source digest of number.cpp. The optional libraries
+and their separate manifests stayed unchanged.
+
+The eight functional programs built at a39216c returned zero for each
+matching guest. The table counts programs, not optional locale cases.
+The same 24 binaries also passed on Windows 11 build 26200. There the
+system CRT declined the full UTF-8 selection on each profile.
+
+| Guest | Programs | Unavailable native selections |
+| --- | ---: | --- |
+| XP SP3 x86, build 2600 | 8/8 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| XP x64 SP2, build 3790 | 8/8 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| Windows 7 SP1 AMD64, build 7601 | 8/8 | UTF-8 LC_ALL |
+
+The XP CRT accepted a partial UTF-8 selection. The numeric snapshot and
+monetary view were still exercised. All guests ran the mandatory mixed
+locale cases, x87 scan, wide-line comparisons and file status checks at
+one byte and 5 GiB + 5. The Win7 run covered the eight aligned wide fields
+and reuse after detach. These results cover the linked test programs.
+Wine, full Qt SDKs and downstream applications were outside this run.
+
+## Before the review fixes at ce716d2
+
+The same eight positive programs per profile were linked against the
+C11 and initial C++23 implementations. All 48 runs returned zero on
+Windows 11 build 26200. Both builds passed 8/8 on Windows 7 SP1 and
+7/8 on each XP guest. The initial native_locale probe required Japanese
+LC_MONETARY. A separate direct system control confirmed that both XP
+installations rejected this category as well as Japanese LC_CTYPE.
+The probe now distinguishes those capabilities from adapter failures.
 
 ## C11 epoch, implicit conversion and enumeration at ef587f5
 
