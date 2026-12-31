@@ -1,5 +1,27 @@
 # Review dispositions for the compact layer
 
+## Review of 64ffe3c
+
+See [verification](verification.md#follow-up-to-64ffe3c) for the guest
+controls and the clean package comparison.
+
+| # | Finding | Resolution |
+| --- | --- | --- |
+| 1 | OEM file mode | Reproduced on all three guests. Use wide search and explicit conversion when the ANSI entry points would interpret OEM input. |
+| 2 | CP932 narrow set | Native sscanf has the same byte behavior. Keep the narrow result and check the decoded wide result separately. |
+| 3 | Malformed UTF-8 | A prefix was counted as a complete field. On narrow-to-wide decoding failure stop with EILSEQ and retain the prior assignment count. No native UTF-8 parity claim. |
+| 4 | Wide C classification | System masks differed for five of eight sampled units. Delegate this case to iswctype. Keep narrow C unchanged. |
+| 5 | Failed seek | Reproduced by injecting an unknown counter. Recover the logical position before synchronization. The original cause of counter loss was not induced through public calls. |
+| 6 | GNU search providers | Check nine more map entries for each C and C++ client with actual headers. No missing provider found. |
+| 7 | External long double | Check storage, precision and exponent range with the installed compiler drivers. |
+| 8 | Signed status size | Test the last representable size and overflow through narrow, wide and descriptor calls. Keep the explicit error on overflow. |
+| 9 | Time32 | Test _localtime32 and the distinct _mktime32 ceiling in UTC and PST8. Keep the [documented limit](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/mktime-mktime32-mktime64?view=msvc-170). |
+| 10 | Optional output | Reject undeclared skips, repeated reasons and missing mandatory output. |
+
+The other observations concern the documented TZ length limit, bounded
+narrow name storage, explicit localeconv failures and internal-only header
+declarations. The installed stream header still comes from compact_stream.h.
+
 ## Review of cb5a891
 
 | # | Finding | Resolution and evidence |

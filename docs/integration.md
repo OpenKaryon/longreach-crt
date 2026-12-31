@@ -29,6 +29,11 @@ lr_stream_use_binary_position before the first operation. This captures the
 disk descriptor offset and enables the 64-bit counter. The caller must know
 the mode it used to open the FILE. No private CRT fields are inspected.
 Keep all subsequent cursor changes in that image's adapted operations.
+If the tracked position becomes unknown, a seek first tries to recover
+the logical FILE position. If the descriptor offset then exceeds 2147483647 or
+the logical position cannot be obtained, the seek fails before resetting
+the buffer. A failed descriptor seek attempts to restore the saved
+position. A second device failure can prevent recovery.
 Native formatting does not share the adapter's lock.
 Calls and address-taken uses of getwc and putwc must resolve to the
 same adapter as fgetwc and fputwc. Ordinary MinGW macro calls alone
@@ -71,6 +76,10 @@ without an external function call. Audit and rebuild those callers with
 the host bridge; symbol selection alone cannot make such code compatible.
 Disabling macros also requires explicit providers for the remaining calls.
 The compact layer does not supply every named narrow ctype predicate.
+For wide C classification the adapter calls system iswctype with the
+UTF-16 unit and mask only. The LR handle stays local. Narrow C
+classification retains its ASCII table. Named LR locales keep their
+existing Windows character properties.
 
 ## Native and explicit locale state
 
@@ -115,6 +124,17 @@ or allocation failures are explicit errors. Callers must check the result.
 The narrow _sscanf_l accepts reversed ranges such as [z-a]. For %l[
 the format set and input are decoded using the explicit character locale.
 The field width limits UTF-16 output units and %n counts input bytes.
+Ordinary narrow %[ compares bytes. In CP932 a trail byte equal to
+the closing bracket can end the format set. Use %l[ for character sets
+that need decoding.
+
+For narrow-to-wide input a decoding failure sets EILSEQ and stops
+before counting the failing field or processing a following %n. The
+return value is EOF before any completed conversion, otherwise the
+number of prior assignments. Discard any partial output of that field.
+Whitespace and insufficient width for a complete UTF-16 pair remain
+ordinary stopping conditions. This is the LR explicit locale contract
+even on systems that cannot select UTF-8 in the native CRT.
 
 A three-letter TZ label with no offset uses zero bias, including UTC and
 GMT. Use an explicit offset for zones such as PST8. A signed offset
@@ -132,12 +152,26 @@ Windows query fails. The host owns process-wide environment changes.
 The GNU difftime paths accept epoch zero on either side, as observed in
 system msvcrt.dll. Negative timestamps still use the invalid-argument path.
 
+_localtime32 can consume positive timestamps through 2147483647.
+The _mktime32 and _mkgmtime32 ceiling is 2147471999 seconds UTC.
+For a round trip past that date use the 64-bit functions.
+
+The signed 32-bit size in a 64i32 status record cannot hold 2 GiB.
+The three path and descriptor forms return -1 with ERANGE on overflow,
+leaving the record unchanged. Legacy system status calls can return
+a negative wrapped size. Use _stat64 and its wide or descriptor forms
+to obtain the actual length.
+
 The unsigned 32-bit find size is the low DWORD. Use a 64-bit size record
 for the actual length. A time32 search reports -1 for each timestamp
 outside its range and continues enumerating entries. Use a time64 search
 to retain the full date. This rule applies to search records only.
-Default narrow searches take the spelling returned by the Windows ANSI
-file APIs. The OS may return a lossy name, including question marks.
+Default narrow searches use the Windows ANSI file APIs in ANSI mode.
+In OEM mode they use wide APIs and explicitly convert the pattern and
+result using the LR path code page, defaulting to the system ANSI page.
+This keeps search, stat and utime consistent. The host must keep the
+process file API mode and LR path encoding stable during enumeration.
+The OS may return a lossy name, including question marks.
 Never use such a spelling to identify or reopen a file unambiguously.
 Use the wide search and wide file APIs for lossless names. With an
 explicit LR code page different from the system ANSI page, Windows

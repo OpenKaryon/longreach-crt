@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Keep narrow searches consistent with stat and utime in OEM file mode.
+  Use system iswctype for wide classification in the C locale.
+- Report narrow input decoding failures during wide scans and preserve
+  the logical binary position on failed seek after a lost counter.
+- Check external x87 and search ABIs, 2 GiB and time32 boundaries and
+  the exact set of optional Windows test messages.
+
 - Keep binary FILE cursors in sync across wide function pointers and
   pushback at zero. Provide all three MinGW 13 status import slots.
 - Continue searches across lossy code-page conversions. Preserve the

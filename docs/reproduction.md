@@ -47,9 +47,11 @@ is listed by exact name and owning object in additional_definitions.
 The verifier requires it in both views before checking the original
 digests on the remaining symbols. All profiles provide direct and
 imported getwc and putwc. MinGW 13 alone requires three additional
-status import slots. The additional_references entries pin new internal
-edges by consuming object and symbol. The original system imports and
-the host stack probe still have to match exactly.
+status import slots. The additional_references entries pin added
+references by consuming object and symbol. additional_system_references
+also requires AreFileApisANSI and iswctype in the system import set.
+After these two additions are accounted for, the original system imports
+and the host stack probe still have to match exactly.
 
 The per-member digests also cover the original C11 object assignments.
 For each core kit, sort the output lines of llvm-nm -g -A -j with
@@ -88,6 +90,9 @@ running this full set. Use a fresh output directory for each build.
 This links ten small EXEs per target against installed headers and
 archives. The directory program also links one internal test object for
 Win32 error translation. It checks codes 53, 67 and 161 offline.
+The seek test uses the internal view to model a lost position counter
+with buffered input. This state injection requires source headers and
+does not add an installed API.
 The C caller also compares the initial 256 byte classifications,
 mixed integer and floating-point scan destinations, and bounded numeric
 fields with inline and allocated storage. The checks cover system allocation pairs, locale input, calendar
@@ -97,24 +102,30 @@ binary positions above 2 and 4 GiB. Separate test import libraries and the
 test stack helper never enter an installed kit. C and C++ compile-only
 probes check all four retained _l collate declarations, _sscanf_l and
 _iswctype_l. wide_ctype.exe checks direct and imported generic classification
-against the existing predicates, including WEOF and high code units.
+against the existing predicates and the native C classification,
+including WEOF, Latin-1, Cyrillic and U+3000.
 
 The standalone owner header is compiled in C and C++. The scan probe
 covers descending ranges, a CP932 trail byte equal to the closing
 delimiter, UTF-8 supplementary characters and the private wide input
-path. The search test checks the GNU x86 aliases, all eight timestamp
-and size layouts, lossless wide names and an explicit code page that
+path. It distinguishes malformed input from a delimiter and a width
+limit. The search test switches to OEM file mode in its own process
+and looks up a file created via its wide name. It also checks the GNU
+x86 aliases, all eight timestamp and size layouts, lossless wide
+names and an explicit code page that
 differs from the system ANSI page. Only that test imports the system _findfirst64 as a control.
 The calendar and locale program checks UTC with and without an offset,
 the Unix epoch west of UTC, leap day, both 2024 US clock changes,
 local and UTC conversion, time strings, integer parsing, case mapping
-and collation order against transformed keys. It changes TZ only in
+and collation order against transformed keys. It checks both sides of
+the time32 conversion ceiling in UTC and PST8. It changes TZ only in
 its own process.
 
 The scan probe checks the GNU long double layout and the ten significant
 x87 bytes for 1 + 2^-60. The large-file probe compares sizes, modes and
 timestamps across narrow paths, wide paths and file descriptors. It tests
-all four layouts on a small file and both 64-bit size layouts at 5 GiB + 5.
+all four layouts through 2 GiB minus one byte, the 64i32 overflow path
+at 2 GiB and above, and both 64-bit size layouts through 5 GiB + 5.
 The wide-line probe compares native-mode results, file position, flags
 and contents with direct calls into msvcrt.dll. Its separate tracked
 binary checks require the full 0xffff round trip.
@@ -128,7 +139,7 @@ On a compatible Windows host run every EXE from /output/positive/TARGET.
 Each must print its success line and return zero. file_modes.exe creates
 lr-file-modes.dat with CREATE_NEW, and binary_large.exe creates
 lr-binary-large.dat with CREATE_NEW and requires sparse-file support.
-find_time.exe creates lr-ts- and lr-cp- fixtures, including a Unicode
+find_time.exe creates lr-ts-, lr-mode- and lr-cp- fixtures, including a Unicode
 file name, and requires a filesystem that preserves timestamps through
 2040. Run in a new empty
 directory on a volume where the system tmpfile can create its temporary
@@ -150,8 +161,11 @@ sysroot via the driver. Use a fresh kit from the same revision.
 
 For xp-x64 and win7-x64-mingw13 use the matching x86_64 driver.
 The check compiles C and C++ with actual host declarations, verifies
-the file and locale tags and links without default libraries. The map
-must attribute the seven references to Longreach archives. The driver
+the file and locale tags and links without default libraries. Require
+GNU x87 long double with 64 bits of precision, maximum exponent 16384
+and storage of 12 bytes on i686 or 16 bytes on AMD64. The map must
+attribute all 16 references to Longreach archives, including narrow,
+wide and i64 first and next calls and _findclose. The driver
 and its headers remain external. The ordinary GitHub build uses
 freestanding headers and does not include these SDKs.
 
@@ -170,7 +184,9 @@ The build job stages installed files, Windows probes and probe manifests
 in a one-day CI input artifact. Two Windows Server jobs independently
 verify the target, subsystem and executable hash before running a program
 in a fresh directory. Each requires a zero exit and the expected output.
-The functional job lists skipped native locale selections in its log.
+Only native_locale.exe may report a SKIP. Each of the four declared
+native locale reasons is accepted at most once per invocation. Unknown
+or repeated reasons fail the job, as does a missing success line.
 The security job checks invalid parameters, an ACL-protected file, worker
 isolation, cleanup and concurrent FILE locking. It runs only in GitHub
 Actions. A hosted Windows result cannot establish an XP or Windows 7

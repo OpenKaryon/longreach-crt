@@ -1,5 +1,65 @@
 # Candidate verification
 
+## Follow-up to 64ffe3c
+
+A clean Git export of f9421c8 built with Linux LLVM 21.1.8 at /project
+matched the working build byte for byte for all 63 core files, the three
+optional packages and all 30 functional executables. Compared with
+64ffe3c, the changed archives are longreach-consumer.lib, os-kernel32.lib
+and os-msvcrt.lib on each profile. The changed core members are find,
+ctype, scan and seek. AreFileApisANSI and iswctype are the two additional
+system imports. All external definitions, installed headers, ABI tags,
+startup requirements, link order and optional providers are unchanged.
+
+| Target | Objects | External definitions | libraries.json SHA-256 |
+| --- | ---: | ---: | --- |
+| xp-x86 | 58 | 348 | `8d9bb7c49f52fe022ba1cf624f59d8210e287c5818efb65ea4bfae9f7d252852` |
+| xp-x64 | 56 | 335 | `f868b35c00129cb411dcc44d5eba4031458cd1b2b40fe8f3f4c8e3328fea6cd9` |
+| win7-x64-mingw13 | 57 | 340 | `4f37258670304cb2df104b1a1a048870155f2009f5e2e145b6e3bd26d38cea03` |
+
+All six C and C++ clients with MinGW 5 or 13 headers passed the x87
+layout checks. The linker maps attributed all 16 references per client
+to Longreach archives. These checks cover the tested driver settings.
+A new consumer build still needs its own startup, import and runtime tests.
+
+### Functional results for f9421c8
+
+Every executable returned zero and printed its required success line.
+Guest executable hashes were checked by copying the files back and
+comparing them with the clean build. Optional native locale selections
+are excluded from coverage when unavailable.
+
+| System | Programs | Unavailable native selections |
+| --- | ---: | --- |
+| XP SP3 x86, build 2600 | 10/10 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| XP x64 SP2, build 3790 | 10/10 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| Windows 7 SP1 AMD64, build 7601 | 10/10 | UTF-8 LC_ALL |
+| Windows 11, all three profiles | 30/30 | UTF-8 LC_ALL on each profile |
+
+Separate before and after probes on the three guests reproduced the
+OEM issue with two files of different lengths. ANSI/OEM page pairs were
+1251/866 on XP x86 and Windows 7, and 1252/437 on XP x64. The exact
+pattern byte 0x80 originally found a one-byte file in OEM mode even
+though the same input to stat selected the two-byte file. After the fix,
+both modes selected the two-byte file and sizes matched for every
+enumerated name in this fixture.
+
+The native narrow CP932 control accepted .932 on all three guests.
+It stored byte 81 hex and a terminator, with two bytes consumed.
+The native .65001 character locale was unavailable. The explicit LR
+UTF-8 tests therefore check the declared error policy independently.
+For the C wide mask, all eight comparison units matched the system
+after the change, including U+0085. An ordinary failed seek preserved
+position one before and after the change. With the internal counter
+set to unknown, it previously returned to zero. The same test now
+preserves position one and reads the second byte.
+
+The legacy system _stat, _wstat and _fstat controls returned a signed
+size of -2147483648 at 2 GiB. Longreach retains its checked 64i32
+projection. The three forms return ERANGE and preserve the caller record.
+These are functional results only. Hosted CI and application qualification
+are separate.
+
 ## Follow-up to cb5a891
 
 The reference packages were rebuilt from the d07f0c9 Git snapshot at
