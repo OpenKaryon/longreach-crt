@@ -16,17 +16,17 @@
         "include/longreach/locale.h": "bc7ec6652d0fc4b9b52a22ac71f3b12110a50a3c4c9786622a0c27317675d26c",
         "include/longreach/stream.h": "27b7d357ef4b00d0f4f32db45b384b17af51ea6c6987af95b406182ddc9eca17",
         "include/longreach/types.h": "b7044cb38fe286ed5ee9d993d10a691b25a139b29a6eb8112e54c77c63dcd72e",
-        "lib/longreach-compat-iat.lib": "42728efe4e21b345f8f8cccd57642d8568964e478d4dd809bd90d5be98e97b5a",
-        "lib/longreach-consumer.lib": "abc0d09d965c06e238c84a4ea0cb74396fb9ce5bf19f76ce2240c4fdb4fff62e",
-        "lib/longreach-locale-iat.lib": "74c713cfec605149774b72cf552ef32043f5c91d9f370ad115a4a338c93a4303",
-        "lib/longreach-stdio-iat.lib": "da2e45a1416a48270f79e8a662127d5ec77e1f59933b91926ff117df20c9ccb9",
+        "lib/longreach-compat-iat.lib": "2526e1b8680f07def348ad4030923c0fb662919fae225fc9d972c7941cbc3417",
+        "lib/longreach-consumer.lib": "816956095c822cf504a61537e0731b79ee2634d2159f967c1a5389186fedb298",
+        "lib/longreach-locale-iat.lib": "7d1891f64e4e71444ed6cf033ff18dca345f7ea49dc7d2ff88d5a1c776a1a84a",
+        "lib/longreach-stdio-iat.lib": "111ff17969ba477b442697ccf8374b6ce17cb8bb35973cf69538e51d046214d2",
         "lib/os-kernel32.lib": "91e667e67f00f05c3154305875382bf80b192d24f3e4cd8856c7703a0487b1cb",
         "lib/os-msvcrt.lib": "0d65eedd8ad6d6a8038fd92b9b950458f4019124ce1505e8ac4101d4aa7edf42",
         "link.rsp": "3f62ac800d6d5dd2371f091daedf1af407a0a7d7eaa82402397182780e4a38fe"
       },
-      "manifest_sha256": "408c5c1247c1e928b19f4a539b2310299d2b3ff3b25c92385e2e192ed149fe11",
+      "manifest_sha256": "8a76172114a6212a8841f83892f9d46726fa52e5a5c2544d36d533a941cbe998",
       "members": 57,
-      "wcsnlen_sha256": "f8f7c114169a40a26b14bd7366f8da5a2dcef1e20583bcab1d51e9c440c63074"
+      "wcsnlen_sha256": "10e6e15ade43f38934d4a921214a0623e79074708bffa2b2d32416bf47d8c917"
     },
     "xp-x64": {
       "files": {
@@ -43,17 +43,17 @@
         "include/longreach/locale.h": "bc7ec6652d0fc4b9b52a22ac71f3b12110a50a3c4c9786622a0c27317675d26c",
         "include/longreach/stream.h": "27b7d357ef4b00d0f4f32db45b384b17af51ea6c6987af95b406182ddc9eca17",
         "include/longreach/types.h": "b7044cb38fe286ed5ee9d993d10a691b25a139b29a6eb8112e54c77c63dcd72e",
-        "lib/longreach-compat-iat.lib": "ea3c4cd472ed47f0073d276fbec3b92b48dbe24a2f45b769fa2a6d37642b0589",
-        "lib/longreach-consumer.lib": "db417f6b936a28c481a04ad478dd588e16b55fdd02cab24ec535ce1f45e8ae56",
-        "lib/longreach-locale-iat.lib": "e23b551c41f1f40ac5e268d0b55dd65a88262de7ce235a920b445888b8206091",
-        "lib/longreach-stdio-iat.lib": "a96906d8343df75c68af4e1b4523cc4c2be515e6aea5ed39f5b2f76ebbaf1d2d",
+        "lib/longreach-compat-iat.lib": "620136458f2b81e11a0760357db9803a2422027404cfbde565ee50bc59be3b97",
+        "lib/longreach-consumer.lib": "b1d402a32d8c67a0da1393c2ca075a1be96b123fa963eabfc76e29b36f57c15d",
+        "lib/longreach-locale-iat.lib": "7bb65fd9bdf646c931d7f3d9bbc6432a518c5efe4f3ff35d8d47aae9256c9ada",
+        "lib/longreach-stdio-iat.lib": "496f7b9fa4ec5c0860af1d1c43a256caf8732a5f542e0e6ac84e0069ae6d586d",
         "lib/os-kernel32.lib": "fd4a8aae45f4b249306c448fbf88c3e411579ad8c05a1d84afb01aab937431bf",
         "lib/os-msvcrt.lib": "18b9238c5ddd6aaae7b7422f1ad83d49d3c5ab07c6d7801d60367cd78009c080",
         "link.rsp": "3f62ac800d6d5dd2371f091daedf1af407a0a7d7eaa82402397182780e4a38fe"
       },
-      "manifest_sha256": "bfb137dcca594b128a7ccd0acdf86bd1f611f0cdd68a91551ba71a5b573ae83d",
+      "manifest_sha256": "d5c6f046b47b5fb5737deb208f2b2283f52fb1edc87509f491442bb9c1487207",
       "members": 56,
-      "wcsnlen_sha256": "4c5dd8688fa281e1c78d8aad8127c0a21520fb71cce347832d11d0a8b2e54a9b"
+      "wcsnlen_sha256": "a4f025f8da156e93f4462ebdbf88072a49e6f4bce998dc14c80f0dffac5cbd8e"
     },
     "xp-x86": {
       "files": {
@@ -70,17 +70,17 @@
         "include/longreach/locale.h": "bc7ec6652d0fc4b9b52a22ac71f3b12110a50a3c4c9786622a0c27317675d26c",
         "include/longreach/stream.h": "27b7d357ef4b00d0f4f32db45b384b17af51ea6c6987af95b406182ddc9eca17",
         "include/longreach/types.h": "b7044cb38fe286ed5ee9d993d10a691b25a139b29a6eb8112e54c77c63dcd72e",
-        "lib/longreach-compat-iat.lib": "a2a1268dedf2d3ac6312880723b819cedb5f46cc1c7db497bd35bef142ced51a",
-        "lib/longreach-consumer.lib": "2764a97803ddde69a0bec4a1f18c10c43abdec8f585924b2ccbc12ce9b862d99",
-        "lib/longreach-locale-iat.lib": "6645ff87e7c15b3e72019185382ae4dec43117229431b01a2d8205a591120c99",
-        "lib/longreach-stdio-iat.lib": "52bf4d2c234b4d87f2e530af39fb4887fd5f7db43994fa699378874e2a1d2c01",
+        "lib/longreach-compat-iat.lib": "41f2f2d78512fa2c47e42b5dad7cfa5fd91ea320b0cb3039403bafb7d0abcd1b",
+        "lib/longreach-consumer.lib": "32fa666690eb678543b5f1532cd7e37b75d69d81cc1f84906810af2f4ef7893b",
+        "lib/longreach-locale-iat.lib": "dc3814e8c1536bea943fe776b56d5d6e7f5b4c955644b44bc50e080a23fb9e43",
+        "lib/longreach-stdio-iat.lib": "7a0282c050becf3bb587fb199f52c139efaf94c3147a3ff4252bc138a628af55",
         "lib/os-kernel32.lib": "4b47ca39aa1542e014bda38c6958de15e3b7ac86a88f238fa175eb39abd1ef75",
         "lib/os-msvcrt.lib": "98cab64836500bb016bef6a107441e8a742ee1f939c11dc4372c894dba86dc78",
         "link.rsp": "3f62ac800d6d5dd2371f091daedf1af407a0a7d7eaa82402397182780e4a38fe"
       },
-      "manifest_sha256": "04edacc923c69f6374bbdf84b2a2855805a91fa46a3339113bd8c62da999ce02",
+      "manifest_sha256": "df478db65f50f2cf4ea3d995928d6e09e1ad6865d6e5b90d6284001b68bb04c8",
       "members": 58,
-      "wcsnlen_sha256": "b7c0549a9fcfb4c121b0f0ce7c9d1ef8f93f075fb2d906b33728746d2aee3630"
+      "wcsnlen_sha256": "62be8dbbc326afa66aa0e0e5a2d9fc07ac52261f4d2787cc8ed80766427463d7"
     }
   }
 }

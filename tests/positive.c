@@ -25,6 +25,50 @@ OS struct lr_tm *__cdecl _gmtime64(const lr_time64_t *);
 OS void __cdecl _lock_file(void *);
 OS void __cdecl _unlock_file(void *);
 
+/* Direct C calls also cover static table construction and numeric argument
+   widths independently of the compiler used for the implementation. */
+const unsigned short *__cdecl lr_ctype_table(void);
+
+static int conversions(lr_locale_t locale)
+{
+    const unsigned short *table = lr_ctype_table();
+    for (int c = 0; c < 256; ++c)
+        if (table[c] != _isctype_l(c, 0x1ff, locale))
+            return 12;
+
+    signed char small;
+    unsigned short medium;
+    long signed_long;
+    unsigned long long large;
+    int used;
+    if (_sscanf_l("-5 400 12345 6000000000", "%hhd %hu %ld %I64u%n", locale,
+                  &small, &medium, &signed_long, &large, &used) != 4 ||
+        small != -5 || medium != 400 || signed_long != 12345 ||
+        large != 6000000000ULL || used != 23)
+        return 13;
+
+    float single;
+    double normal;
+    long double extended;
+    if (_sscanf_l("1.5 2.25 3.125", "%f %lf %Lf", locale, &single, &normal, &extended) != 3 ||
+        single != 1.5f || normal != 2.25 || extended != 3.125L)
+        return 14;
+
+    /* Width-limited numeric fields use both inline and allocated storage. */
+    char digits[105];
+    for (unsigned i = 0; i < 101; ++i)
+        digits[i] = '0';
+    digits[101] = '7';
+    digits[102] = '4';
+    digits[103] = '2';
+    digits[104] = 0;
+    int first, second;
+    if (_sscanf_l(digits, "%102d%2d", locale, &first, &second) != 2 ||
+        first != 7 || second != 42)
+        return 15;
+    return 0;
+}
+
 static int positive(void)
 {
     void *p = malloc(16);
@@ -41,7 +85,10 @@ static int positive(void)
     void *pointer = 0;
     int number = 0;
     int scanned = _sscanf_l("42 0x20", "%d %p", locale, &number, &pointer);
+    int result = conversions(locale);
     _free_locale(locale);
+    if (result)
+        return result;
     if (value != 25.75 || *end || scanned != 2 || number != 42 || pointer != (void *)32)
         return 3;
     const lr_time64_t seconds = 946684800;
