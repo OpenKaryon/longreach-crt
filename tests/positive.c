@@ -83,6 +83,41 @@ static int conversions(lr_locale_t locale)
     return 0;
 }
 
+static int sets(lr_locale_t basic)
+{
+    char word[4] = {0};
+    lr_wchar_t wide[5] = {0};
+    int used = -1;
+    if (_sscanf_l("abc!", "%3[z-a]", basic, word) != 1 ||
+        word[0] != 'a' || word[1] != 'b' || word[2] != 'c' || word[3])
+        return 30;
+    if (_sscanf_l("abc!", "%3[^z-a]", basic, word) != 0 ||
+        _sscanf_l("!-a", "%3[^z-a]", basic, word) != 1 ||
+        word[0] != '!' || word[1] != '-' || word[2])
+        return 31;
+    if (_sscanf_l("abc!", "%3l[a-c]%n", basic, wide, &used) != 1 || used != 3 ||
+        wide[0] != 'a' || wide[1] != 'b' || wide[2] != 'c' || wide[3])
+        return 32;
+    if (_sscanf_l("abcx", "%l[^x]", basic, wide) != 1 || wide[2] != 'c' || wide[3])
+        return 33;
+    if (_sscanf_l("]-!", "%3l[]-]", basic, wide) != 1 ||
+        wide[0] != ']' || wide[1] != '-' || wide[2])
+        return 34;
+    lr_locale_t ru = _create_locale(LR_LC_ALL, "ru-RU.1251");
+    if (!ru) return 35;
+    int count = _sscanf_l("\xc0\xc1!", "%3l[\xdf-\xc0]%n", ru, wide, &used);
+    _free_locale(ru);
+    if (count != 1 || used != 2 || wide[0] != 0x410 || wide[1] != 0x411 || wide[2])
+        return 36;
+    lr_locale_t utf = _create_locale(LR_LC_ALL, "ru-RU.UTF-8");
+    if (!utf) return 37;
+    count = _sscanf_l("\xd0\x90\xd0\x91!", "%1l[\xd0\x90-\xd0\xaf]%n", utf, wide, &used);
+    _free_locale(utf);
+    if (count != 1 || used != 2 || wide[0] != 0x410 || wide[1])
+        return 38;
+    return 0;
+}
+
 static int positive(void)
 {
     void *p = malloc(16);
@@ -100,6 +135,7 @@ static int positive(void)
     int number = 0;
     int scanned = _sscanf_l("42 0x20", "%d %p", locale, &number, &pointer);
     int result = conversions(locale);
+    if (!result) result = sets(locale);
     _free_locale(locale);
     if (result)
         return result;
