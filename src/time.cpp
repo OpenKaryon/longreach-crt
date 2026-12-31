@@ -5,8 +5,8 @@ struct win_filetime {
     unsigned long low, high;
 };
 
-__declspec(dllimport) void __stdcall GetSystemTimeAsFileTime(struct win_filetime *);
-__declspec(dllimport) int *__cdecl _errno(void);
+extern "C" __declspec(dllimport) void __stdcall GetSystemTimeAsFileTime(struct win_filetime *);
+extern "C" __declspec(dllimport) int *__cdecl _errno(void);
 
 typedef unsigned long long ticks;
 
@@ -34,7 +34,7 @@ static ticks divide(ticks value, unsigned divisor, unsigned *remainder)
 #endif
 }
 
-lr_time64_t __cdecl lr_filetime_to_unix(unsigned long low, unsigned long high)
+extern "C" lr_time64_t __cdecl lr_filetime_to_unix(unsigned long low, unsigned long high)
 {
     const ticks epoch = 116444736000000000ULL;
     ticks stamp = ((ticks)high << 32) | low;
@@ -44,7 +44,7 @@ lr_time64_t __cdecl lr_filetime_to_unix(unsigned long low, unsigned long high)
     return (lr_time64_t)divide(stamp - epoch, 10000000U, &fraction);
 }
 
-lr_time64_t __cdecl _time64(lr_time64_t *destination)
+extern "C" lr_time64_t __cdecl _time64(lr_time64_t *destination)
 {
     struct win_filetime now;
     GetSystemTimeAsFileTime(&now);
@@ -54,7 +54,7 @@ lr_time64_t __cdecl _time64(lr_time64_t *destination)
     return seconds;
 }
 
-lr_time32_t __cdecl _time32(lr_time32_t *destination)
+extern "C" lr_time32_t __cdecl _time32(lr_time32_t *destination)
 {
     lr_time64_t seconds = _time64(0);
     lr_time32_t narrowed = seconds > 2147483647LL ? -1 : (lr_time32_t)seconds;
@@ -75,12 +75,12 @@ static unsigned year_start(unsigned year)
     return (year - 1970) * 365 + leap_days - (1969 / 4 - 1969 / 100 + 1969 / 400);
 }
 
-int __cdecl _gmtime64_s(struct lr_tm *result, const lr_time64_t *seconds)
+extern "C" int __cdecl _gmtime64_s(lr_tm *result, const lr_time64_t *seconds)
 {
     static const unsigned char lengths[] = {31,28,31,30,31,30,31,31,30,31,30,31};
     if (!result || !seconds || *seconds < 0 || *seconds > 32535215999LL) {
         if (result)
-            *result = (struct lr_tm){-1,-1,-1,-1,-1,-1,-1,-1,-1};
+            *result = lr_tm{-1,-1,-1,-1,-1,-1,-1,-1,-1};
         *_errno() = 22;
         return 22;
     }
@@ -115,7 +115,7 @@ int __cdecl _gmtime64_s(struct lr_tm *result, const lr_time64_t *seconds)
     return 0;
 }
 
-int __cdecl _gmtime32_s(struct lr_tm *result, const lr_time32_t *seconds)
+extern "C" int __cdecl _gmtime32_s(lr_tm *result, const lr_time32_t *seconds)
 {
     if (!seconds)
         return _gmtime64_s(result, 0);

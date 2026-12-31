@@ -1,29 +1,29 @@
 // SPDX-License-Identifier: MIT
 #include "zone_private.h"
 
-_Static_assert(sizeof(struct lr_system_time) == 16, "SYSTEMTIME");
-_Static_assert(sizeof(struct lr_zone) == 172, "TIME_ZONE_INFORMATION");
+static_assert(sizeof(struct lr_system_time) == 16, "SYSTEMTIME");
+static_assert(sizeof(struct lr_zone) == 172, "TIME_ZONE_INFORMATION");
 
-__declspec(dllimport) int *__cdecl _errno(void);
-__declspec(dllimport) int __stdcall SystemTimeToTzSpecificLocalTime(
-    const struct lr_zone *, const struct lr_system_time *, struct lr_system_time *);
+extern "C" __declspec(dllimport) int *__cdecl _errno(void);
+extern "C" __declspec(dllimport) int __stdcall SystemTimeToTzSpecificLocalTime(
+    const lr_zone *, const lr_system_time *, lr_system_time *);
 
 static int year_days(int year)
 {
     return 365 + (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0));
 }
 
-static int zone_error(struct lr_tm *result)
+static int zone_error(lr_tm *result)
 {
     if (result)
-        *result = (struct lr_tm){-1,-1,-1,-1,-1,-1,-1,-1,-1};
+        *result = lr_tm{-1,-1,-1,-1,-1,-1,-1,-1,-1};
     *_errno() = 22;
     return 22;
 }
 
 /* The shift has magnitude below one day. Keep the public UTC input
    bounds while admitting either adjacent day in the local calendar. */
-static int shifted_utc(struct lr_tm *out, const lr_time64_t *value, int shift)
+static int shifted_utc(lr_tm *out, const lr_time64_t *value, int shift)
 {
     if (!shift || !out || !value || *value < 0 || *value > 32535215999LL)
         return _gmtime64_s(out, value);
@@ -32,10 +32,10 @@ static int shifted_utc(struct lr_tm *out, const lr_time64_t *value, int shift)
         return _gmtime64_s(out, &t);
     unsigned clock;
     if (t < 0) {
-        *out = (struct lr_tm){0, 0, 0, 31, 11, 69, 3, 364, 0};
+        *out = lr_tm{0, 0, 0, 31, 11, 69, 3, 364, 0};
         clock = (unsigned)(86400 + t);
     } else {
-        *out = (struct lr_tm){0, 0, 0, 1, 0, 1101, 4, 0, 0};
+        *out = lr_tm{0, 0, 0, 1, 0, 1101, 4, 0, 0};
         clock = (unsigned)(t - 32535216000LL);
     }
     out->tm_hour = clock / 3600;
@@ -44,9 +44,9 @@ static int shifted_utc(struct lr_tm *out, const lr_time64_t *value, int shift)
     return 0;
 }
 
-int lr_zone_convert(struct lr_tm *result, const lr_time64_t *seconds, const struct lr_zone_rule *rule)
+int lr_zone_convert(lr_tm *result, const lr_time64_t *seconds, const lr_zone_rule *rule)
 {
-    const struct lr_zone *zone = &rule->win;
+    const lr_zone *zone = &rule->win;
     /* With no transition dates only Bias applies. For seasonal rules
        Windows evaluates whole minutes after the residual second shift. */
     if (!zone->standard.month && !zone->daylight.month &&
@@ -54,10 +54,7 @@ int lr_zone_convert(struct lr_tm *result, const lr_time64_t *seconds, const stru
         return shifted_utc(result, seconds, zone->bias * 60 + rule->seconds);
     if (shifted_utc(result, seconds, rule->seconds))
         return 22;
-    struct lr_system_time utc = {
-        result->tm_year + 1900, result->tm_mon + 1, result->tm_wday,
-        result->tm_mday, result->tm_hour, result->tm_min, result->tm_sec, 0
-    }, local;
+    lr_system_time utc = lr_system_fields(*result), local;
     if (!SystemTimeToTzSpecificLocalTime(zone, &utc, &local))
         return zone_error(result);
 
@@ -80,19 +77,19 @@ int lr_zone_convert(struct lr_tm *result, const lr_time64_t *seconds, const stru
         else if (bias != zone->bias + zone->standard_bias)
             dst = -1;
     }
-    *result = (struct lr_tm){local.second, local.minute, local.hour, local.day,
+    *result = lr_tm{local.second, local.minute, local.hour, local.day,
                              local.month - 1, local.year - 1900, local.weekday, ordinal, dst};
     return 0;
 }
 
-int __cdecl _localtime64_s(struct lr_tm *result, const lr_time64_t *seconds)
+extern "C" int __cdecl _localtime64_s(lr_tm *result, const lr_time64_t *seconds)
 {
-    struct lr_zone_rule active;
+    lr_zone_rule active;
     lr_zone_snapshot(&active);
     return lr_zone_convert(result, seconds, &active);
 }
 
-int __cdecl _localtime32_s(struct lr_tm *result, const lr_time32_t *seconds)
+extern "C" int __cdecl _localtime32_s(lr_tm *result, const lr_time32_t *seconds)
 {
     if (!seconds)
         return zone_error(result);

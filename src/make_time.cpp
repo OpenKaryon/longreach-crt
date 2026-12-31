@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 #include "zone_private.h"
 
-__declspec(dllimport) int *__cdecl _errno(void);
+extern "C" __declspec(dllimport) int *__cdecl _errno(void);
 
-#define END32 2147471999LL
-#define END64 32535215999LL
+static constexpr lr_time64_t END32 = 2147471999LL;
+static constexpr lr_time64_t END64 = 32535215999LL;
 
 static int whole_periods(int n, int period)
 {
@@ -18,7 +18,7 @@ static int leap_count(int year)
 
 /* Interpret fields as a wall clock before applying a single zone bias.
    Carry months first, then allow arbitrary signed offsets within the year. */
-static int wall_seconds(const struct lr_tm *t, lr_time64_t *seconds)
+static int wall_seconds(const lr_tm *t, lr_time64_t *seconds)
 {
     if (!t)
         return 0;
@@ -47,7 +47,7 @@ static lr_time64_t invalid_time(void)
     return -1;
 }
 
-static lr_time64_t utc(struct lr_tm *t, lr_time64_t maximum)
+static lr_time64_t utc(lr_tm *t, lr_time64_t maximum)
 {
     lr_time64_t value;
     if (!wall_seconds(t, &value) || value < 0 || value > maximum || _gmtime64_s(t, &value))
@@ -55,19 +55,19 @@ static lr_time64_t utc(struct lr_tm *t, lr_time64_t maximum)
     return value;
 }
 
-lr_time64_t __cdecl _mkgmtime64(struct lr_tm *t)
+extern "C" lr_time64_t __cdecl _mkgmtime64(lr_tm *t)
 {
     return utc(t, END64);
 }
 
-lr_time32_t __cdecl _mkgmtime32(struct lr_tm *t)
+extern "C" lr_time32_t __cdecl _mkgmtime32(lr_tm *t)
 {
     return (lr_time32_t)utc(t, END32);
 }
 
-lr_time64_t lr_zone_make(struct lr_tm *t, const struct lr_zone_rule *rule, lr_time64_t maximum)
+lr_time64_t lr_zone_make(lr_tm *t, const lr_zone_rule *rule, lr_time64_t maximum)
 {
-    const struct lr_zone *zone = &rule->win;
+    const lr_zone *zone = &rule->win;
     lr_time64_t wall;
     if (!wall_seconds(t, &wall))
         return invalid_time();
@@ -82,7 +82,7 @@ lr_time64_t lr_zone_make(struct lr_tm *t, const struct lr_zone_rule *rule, lr_ti
         } else {
             /* Prefer standard time in a fold. In a gap use the standard
                offset, then normalize through the actual transition rule. */
-            struct lr_tm probe;
+            lr_tm probe;
             int normal = standard >= 0 && standard <= maximum &&
                          !lr_zone_convert(&probe, &standard, rule) && !probe.tm_isdst;
             if (!normal && summer >= 0 && summer <= maximum &&
@@ -95,19 +95,19 @@ lr_time64_t lr_zone_make(struct lr_tm *t, const struct lr_zone_rule *rule, lr_ti
     return value;
 }
 
-static lr_time64_t local(struct lr_tm *t, lr_time64_t maximum)
+static lr_time64_t local(lr_tm *t, lr_time64_t maximum)
 {
-    struct lr_zone_rule rule;
+    lr_zone_rule rule;
     lr_zone_snapshot(&rule);
     return lr_zone_make(t, &rule, maximum);
 }
 
-lr_time64_t __cdecl _mktime64(struct lr_tm *t)
+extern "C" lr_time64_t __cdecl _mktime64(lr_tm *t)
 {
     return local(t, END64);
 }
 
-lr_time32_t __cdecl _mktime32(struct lr_tm *t)
+extern "C" lr_time32_t __cdecl _mktime32(lr_tm *t)
 {
     return (lr_time32_t)local(t, END32);
 }

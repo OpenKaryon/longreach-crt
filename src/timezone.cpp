@@ -4,13 +4,13 @@
 #include "parameter_private.h"
 #include "zone_private.h"
 
-__declspec(dllimport) unsigned long __stdcall GetTimeZoneInformation(struct lr_zone *);
-__declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableW(
+extern "C" __declspec(dllimport) unsigned long __stdcall GetTimeZoneInformation(lr_zone *);
+extern "C" __declspec(dllimport) unsigned long __stdcall GetEnvironmentVariableW(
     const lr_wchar_t *, lr_wchar_t *, unsigned long);
 #ifndef LR_CONSUMER_ZONE
-__declspec(dllimport) int __stdcall WideCharToMultiByte(
+extern "C" __declspec(dllimport) int __stdcall WideCharToMultiByte(
     unsigned, unsigned long, const lr_wchar_t *, int, char *, int, const char *, int *);
-__declspec(dllimport) void __stdcall Sleep(unsigned long);
+extern "C" __declspec(dllimport) void __stdcall Sleep(unsigned long);
 
 enum { NAME_BYTES = 128 };
 static char names[2][NAME_BYTES] = {"PST", "PDT"};
@@ -28,7 +28,7 @@ long *const legacy_zone __asm__(LR_COFF_IMPORT "timezone") = &_timezone;
 int *const legacy_daylight __asm__(LR_COFF_IMPORT "daylight") = &_daylight;
 char *(*const legacy_names)[2] __asm__(LR_COFF_IMPORT "tzname") = &_tzname;
 
-static struct lr_zone_rule active;
+static lr_zone_rule active;
 static unsigned char busy;
 static int ready;
 
@@ -68,9 +68,9 @@ static int number(const lr_wchar_t **p)
     return n;
 }
 
-static int parse(const lr_wchar_t *p, struct lr_zone_rule *rule)
+static int parse(const lr_wchar_t *p, lr_zone_rule *rule)
 {
-    struct lr_zone *zone = &rule->win;
+    lr_zone *zone = &rule->win;
     if (!label(&p, zone->standard_name))
         return 0;
     int sign = *p == '-' ? -1 : 1;
@@ -93,23 +93,23 @@ static int parse(const lr_wchar_t *p, struct lr_zone_rule *rule)
         if (!label(&p, zone->daylight_name) || *p)
             return 0;
         /* Recurring US rule since 2007, Sunday is weekday zero. */
-        zone->daylight = (struct lr_system_time){.month = 3, .day = 2, .hour = 2};
-        zone->standard = (struct lr_system_time){.month = 11, .day = 1, .hour = 2};
+        zone->daylight = lr_system_time{0, 3, 0, 2, 2, 0, 0, 0};
+        zone->standard = lr_system_time{0, 11, 0, 1, 2, 0, 0, 0};
         zone->daylight_bias = -60;
     }
     return 1;
 }
 
-static void read_rule(struct lr_zone_rule *out)
+static void read_rule(lr_zone_rule *out)
 {
     lr_wchar_t text[32];
     unsigned long count = GetEnvironmentVariableW(L"TZ", text, 32);
-    *out = (struct lr_zone_rule){0};
+    *out = lr_zone_rule{};
     if (count && count < 32 && parse(text, out))
         return;
     out->seconds = 0;
     if (GetTimeZoneInformation(&out->win) == 0xffffffffUL) {
-        *out = (struct lr_zone_rule){0};
+        *out = lr_zone_rule{};
         parse(L"PST8PDT", out);
     }
 }
@@ -117,7 +117,7 @@ static void read_rule(struct lr_zone_rule *out)
 #ifdef LR_CONSUMER_ZONE
 /* A host CRT owns its timezone variables. Take an independent Win32
    snapshot for each Longreach calendar operation in this profile. */
-void lr_zone_snapshot(struct lr_zone_rule *out)
+void lr_zone_snapshot(lr_zone_rule *out)
 {
     read_rule(out);
 }
@@ -134,7 +134,7 @@ static void encode(char *dst, const lr_wchar_t *src)
 static void refresh(void)
 {
     read_rule(&active);
-    const struct lr_zone *z = &active.win;
+    const lr_zone *z = &active.win;
     _daylight = z->standard.month && z->daylight.month;
     long standard = _daylight ? z->standard_bias : 0;
     _timezone = (z->bias + standard) * 60 + active.seconds;
@@ -147,19 +147,19 @@ static void refresh(void)
     ready = 1;
 }
 
-void __cdecl _tzset(void)
+extern "C" void __cdecl _tzset(void)
 {
     acquire();
     refresh();
     release();
 }
 
-void __cdecl tzset(void)
+extern "C" void __cdecl tzset(void)
 {
     _tzset();
 }
 
-void lr_zone_snapshot(struct lr_zone_rule *out)
+void lr_zone_snapshot(lr_zone_rule *out)
 {
     acquire();
     if (!ready)
@@ -168,7 +168,7 @@ void lr_zone_snapshot(struct lr_zone_rule *out)
     release();
 }
 
-int __cdecl _get_daylight(int *out)
+extern "C" int __cdecl _get_daylight(int *out)
 {
     if (!out)
         return lr_bad_argument(22);
@@ -178,7 +178,7 @@ int __cdecl _get_daylight(int *out)
     return 0;
 }
 
-int __cdecl _get_timezone(long *out)
+extern "C" int __cdecl _get_timezone(long *out)
 {
     if (!out)
         return lr_bad_argument(22);
@@ -188,7 +188,7 @@ int __cdecl _get_timezone(long *out)
     return 0;
 }
 
-int __cdecl _get_dstbias(long *out)
+extern "C" int __cdecl _get_dstbias(long *out)
 {
     if (!out)
         return lr_bad_argument(22);
@@ -198,7 +198,7 @@ int __cdecl _get_dstbias(long *out)
     return 0;
 }
 
-int __cdecl _get_tzname(lr_size_t *needed, char *out, lr_size_t size, int index)
+extern "C" int __cdecl _get_tzname(lr_size_t *needed, char *out, lr_size_t size, int index)
 {
     if (!needed || (unsigned)index > 1 || (!out != !size))
         return lr_bad_argument(22);

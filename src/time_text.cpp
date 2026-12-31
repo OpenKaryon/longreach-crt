@@ -2,7 +2,7 @@
 #include <longreach/base.h>
 #include "calendar_private.h"
 
-__declspec(dllimport) int *__cdecl _errno(void);
+extern "C" __declspec(dllimport) int *__cdecl _errno(void);
 
 static int bad_text(void)
 {
@@ -19,7 +19,7 @@ static void pair(char *out, int n)
     out[1] = (char)('0' + n % 10);
 }
 
-int __cdecl asctime_s(char *out, lr_size_t count, const struct lr_tm *t)
+extern "C" int __cdecl asctime_s(char *out, lr_size_t count, const lr_tm *t)
 {
     static const char days[] = "SunMonTueWedThuFriSat";
     static const char months[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
@@ -49,7 +49,7 @@ int __cdecl asctime_s(char *out, lr_size_t count, const struct lr_tm *t)
     return 0;
 }
 
-int __cdecl _wasctime_s(lr_wchar_t *out, lr_size_t count, const struct lr_tm *t)
+extern "C" int __cdecl _wasctime_s(lr_wchar_t *out, lr_size_t count, const lr_tm *t)
 {
     if (!out || !count)
         return bad_text();
@@ -64,33 +64,33 @@ int __cdecl _wasctime_s(lr_wchar_t *out, lr_size_t count, const struct lr_tm *t)
     return rc;
 }
 
-char *__cdecl asctime(const struct lr_tm *t)
+extern "C" char *__cdecl asctime(const lr_tm *t)
 {
-    struct lr_calendar_data *state = lr_thread_calendar();
+    lr_calendar_data *state = lr_thread_calendar();
     return state && !asctime_s(state->text, 26, t) ? state->text : 0;
 }
 
-lr_wchar_t *__cdecl _wasctime(const struct lr_tm *t)
+extern "C" lr_wchar_t *__cdecl _wasctime(const lr_tm *t)
 {
-    struct lr_calendar_data *state = lr_thread_calendar();
+    lr_calendar_data *state = lr_thread_calendar();
     return state && !_wasctime_s(state->wide, 26, t) ? state->wide : 0;
 }
 
-char *__cdecl _ctime32(const lr_time32_t *value)
+extern "C" char *__cdecl _ctime32(const lr_time32_t *value)
 {
-    struct lr_tm *local = _localtime32(value);
+    lr_tm *local = _localtime32(value);
     return local ? asctime(local) : 0;
 }
 
-lr_wchar_t *__cdecl _wctime32(const lr_time32_t *value)
+extern "C" lr_wchar_t *__cdecl _wctime32(const lr_time32_t *value)
 {
-    struct lr_tm *local = _localtime32(value);
+    lr_tm *local = _localtime32(value);
     return local ? _wasctime(local) : 0;
 }
 
-int __cdecl _ctime32_s(char *out, lr_size_t count, const lr_time32_t *value)
+extern "C" int __cdecl _ctime32_s(char *out, lr_size_t count, const lr_time32_t *value)
 {
-    struct lr_tm local;
+    lr_tm local;
     if (_localtime32_s(&local, value)) {
         if (out && count)
             out[0] = 0;
@@ -99,9 +99,9 @@ int __cdecl _ctime32_s(char *out, lr_size_t count, const lr_time32_t *value)
     return asctime_s(out, count, &local);
 }
 
-int __cdecl _wctime32_s(lr_wchar_t *out, lr_size_t count, const lr_time32_t *value)
+extern "C" int __cdecl _wctime32_s(lr_wchar_t *out, lr_size_t count, const lr_time32_t *value)
 {
-    struct lr_tm local;
+    lr_tm local;
     if (_localtime32_s(&local, value)) {
         if (out && count)
             out[0] = 0;
@@ -110,21 +110,21 @@ int __cdecl _wctime32_s(lr_wchar_t *out, lr_size_t count, const lr_time32_t *val
     return _wasctime_s(out, count, &local);
 }
 
-char *__cdecl _ctime64(const lr_time64_t *value)
+extern "C" char *__cdecl _ctime64(const lr_time64_t *value)
 {
-    struct lr_tm *local = _localtime64(value);
+    lr_tm *local = _localtime64(value);
     return local ? asctime(local) : 0;
 }
 
-lr_wchar_t *__cdecl _wctime64(const lr_time64_t *value)
+extern "C" lr_wchar_t *__cdecl _wctime64(const lr_time64_t *value)
 {
-    struct lr_tm *local = _localtime64(value);
+    lr_tm *local = _localtime64(value);
     return local ? _wasctime(local) : 0;
 }
 
-int __cdecl _ctime64_s(char *out, lr_size_t count, const lr_time64_t *value)
+extern "C" int __cdecl _ctime64_s(char *out, lr_size_t count, const lr_time64_t *value)
 {
-    struct lr_tm local;
+    lr_tm local;
     if (_localtime64_s(&local, value)) {
         if (out && count)
             out[0] = 0;
@@ -133,9 +133,9 @@ int __cdecl _ctime64_s(char *out, lr_size_t count, const lr_time64_t *value)
     return asctime_s(out, count, &local);
 }
 
-int __cdecl _wctime64_s(lr_wchar_t *out, lr_size_t count, const lr_time64_t *value)
+extern "C" int __cdecl _wctime64_s(lr_wchar_t *out, lr_size_t count, const lr_time64_t *value)
 {
-    struct lr_tm local;
+    lr_tm local;
     if (_localtime64_s(&local, value)) {
         if (out && count)
             out[0] = 0;

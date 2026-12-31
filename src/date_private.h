@@ -3,6 +3,10 @@
 #define LONGREACH_DATE_PRIVATE_H
 #include <longreach/calendar.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* A named LC_TIME provider writes one UTF-16 field including its terminator.
    Passing no provider keeps the C formatter independent of locale lookups. */
 struct lr_date_language {
@@ -18,4 +22,8 @@ int lr_date_language_for(unsigned, struct lr_date_language *);
 
 lr_size_t lr_format_date(void *, lr_size_t, const void *, const struct lr_tm *, int,
                          const struct lr_date_language *);
+
+#ifdef __cplusplus
+}
+#endif
 #endif

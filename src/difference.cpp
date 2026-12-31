@@ -2,7 +2,7 @@
 #include <longreach/time.h>
 #include "parameter_private.h"
 
-double __cdecl _difftime64(lr_time64_t end, lr_time64_t start)
+extern "C" double __cdecl _difftime64(lr_time64_t end, lr_time64_t start)
 {
     if (end < 0 || start < 0) {
         lr_bad_argument(22);
@@ -14,7 +14,7 @@ double __cdecl _difftime64(lr_time64_t end, lr_time64_t start)
     return (double)(end - start);
 }
 
-double __cdecl _difftime32(lr_time32_t end, lr_time32_t start)
+extern "C" double __cdecl _difftime32(lr_time32_t end, lr_time32_t start)
 {
     return _difftime64(end, start);
 }

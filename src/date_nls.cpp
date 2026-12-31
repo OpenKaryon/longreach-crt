@@ -3,13 +3,13 @@
 #include "locale_private.h"
 #include "zone_private.h"
 
-__declspec(dllimport) int __stdcall GetLocaleInfoW(unsigned long, unsigned long, lr_wchar_t *, int);
-__declspec(dllimport) int __stdcall GetDateFormatW(
-    unsigned long, unsigned long, const struct lr_system_time *, const lr_wchar_t *, lr_wchar_t *, int);
-__declspec(dllimport) int __stdcall GetTimeFormatW(
-    unsigned long, unsigned long, const struct lr_system_time *, const lr_wchar_t *, lr_wchar_t *, int);
+extern "C" __declspec(dllimport) int __stdcall GetLocaleInfoW(unsigned long, unsigned long, lr_wchar_t *, int);
+extern "C" __declspec(dllimport) int __stdcall GetDateFormatW(
+    unsigned long, unsigned long, const lr_system_time *, const lr_wchar_t *, lr_wchar_t *, int);
+extern "C" __declspec(dllimport) int __stdcall GetTimeFormatW(
+    unsigned long, unsigned long, const lr_system_time *, const lr_wchar_t *, lr_wchar_t *, int);
 
-static int regional(unsigned long id, unsigned code, int compact, const struct lr_tm *t,
+static int regional(unsigned long id, unsigned code, int compact, const lr_tm *t,
                     lr_wchar_t *out, int size)
 {
     const unsigned long defaults = 0x80000000UL; /* LOCALE_NOUSEROVERRIDE */
@@ -26,10 +26,7 @@ static int regional(unsigned long id, unsigned code, int compact, const struct l
         info = t->tm_hour < 12 ? 40 : 41;
         break;
     default: {
-        struct lr_system_time local = {
-            t->tm_year + 1900, t->tm_mon + 1, t->tm_wday, t->tm_mday,
-            t->tm_hour, t->tm_min, t->tm_sec, 0
-        };
+        lr_system_time local = lr_system_fields(*t);
         if (code == 'X')
             return GetTimeFormatW(id, defaults, &local, 0, out, size);
         return GetDateFormatW(id, defaults | (compact ? 2 : 1), &local, 0, out, size);
@@ -38,9 +35,9 @@ static int regional(unsigned long id, unsigned code, int compact, const struct l
     return GetLocaleInfoW(id, defaults | info, out, size);
 }
 
-int lr_date_language_for(unsigned key, struct lr_date_language *out)
+int lr_date_language_for(unsigned key, lr_date_language *out)
 {
-    const struct lr_region *region = lr_region_at(key, LR_LC_TIME);
+    const lr_region *region = lr_region_at(key, LR_LC_TIME);
     if (!region->lcid)
         return 0;
     out->lcid = region->lcid;
@@ -49,7 +46,7 @@ int lr_date_language_for(unsigned key, struct lr_date_language *out)
     return 1;
 }
 
-int lr_current_language(struct lr_date_language *out)
+int lr_current_language(lr_date_language *out)
 {
     return lr_date_language_for(lr_current_key(), out);
 }
