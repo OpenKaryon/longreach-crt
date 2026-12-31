@@ -37,6 +37,7 @@ typedef __INTPTR_TYPE__ search_handle;
 int __cdecl _findclose(search_handle);
 OS search_handle __cdecl native_first64(const char *, struct lr_finddata64 *);
 int path_errors(void);
+int date_status(const char *, const lr_wchar_t *, lr_time64_t);
 
 static const lr_wchar_t *const names[] = {L"lr-ts-a.dat", L"lr-ts-b.dat", L"lr-ts-c.dat"};
 static const lr_time64_t stamps[] = {946684800, 2208988800LL, 2147483647};
@@ -313,6 +314,8 @@ __declspec(noreturn) void __cdecl find_time_entry(void)
         struct lr_utimbuf64 times = {stamps[0], stamps[i]};
         if (!CloseHandle(file) || _wutime64(names[i], &times)) status = 71;
     }
+    if (!status) status = date_status("lr-ts-b.dat", names[1], stamps[1]);
+    if (!status) status = date_status("lr-ts-c.dat", names[2], stamps[2]);
     int (*const cases[])(void) = {small, large, wsmall, wlarge, full, wfull, mixed, wmixed};
     for (unsigned i = 0; !status && i < sizeof(cases) / sizeof(*cases); ++i) {
         int failure = cases[i]();

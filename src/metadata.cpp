@@ -35,15 +35,22 @@ int lr_disk_status(void *handle, unsigned drive, int executable, struct lr_stat6
     return 0;
 }
 
+// Preserve the other fields of a time32 status record when one date
+// cannot be represented. Never wrap a future date into a negative year.
+template<class Time>
+static Time status_time(lr_time64_t value)
+{
+    if constexpr (sizeof(Time) == 4)
+        if (value > 2147483647LL)
+            return -1;
+    return static_cast<Time>(value);
+}
+
 template<class Record>
 static int project(Record& out, const lr_stat64& in)
 {
     if constexpr (sizeof(out.st_size) == 4)
         if (in.st_size > 2147483647LL)
-            return lr_file_error(34);
-    if constexpr (sizeof(out.st_mtime) == 4)
-        if (in.st_atime > 2147483647LL || in.st_mtime > 2147483647LL ||
-            in.st_ctime > 2147483647LL)
             return lr_file_error(34);
 
     out.st_dev = in.st_dev;
@@ -54,9 +61,9 @@ static int project(Record& out, const lr_stat64& in)
     out.st_gid = in.st_gid;
     out.st_rdev = in.st_rdev;
     out.st_size = in.st_size;
-    out.st_atime = in.st_atime;
-    out.st_mtime = in.st_mtime;
-    out.st_ctime = in.st_ctime;
+    out.st_atime = status_time<decltype(out.st_atime)>(in.st_atime);
+    out.st_mtime = status_time<decltype(out.st_mtime)>(in.st_mtime);
+    out.st_ctime = status_time<decltype(out.st_ctime)>(in.st_ctime);
     return 0;
 }
 

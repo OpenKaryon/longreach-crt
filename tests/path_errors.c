@@ -44,6 +44,56 @@ static int status_controls(void)
     return rc;
 }
 
+OS int __cdecl _open(const char *, int, ...);
+OS int __cdecl _close(int);
+
+// The directory fixture supplies both the time32 ceiling and a 2040
+// timestamp. Query it through all path and descriptor forms.
+int date_status(const char *path, const lr_wchar_t *wide, lr_time64_t expected)
+{
+    int fd = _open(path, 0x8000);
+    if (fd < 0) return 230;
+    int status = 0;
+    for (int op = 0; op < 3; ++op) {
+        struct lr_stat32 small;
+        struct lr_stat32i64 large;
+        struct lr_stat64 full;
+#define QUERY(bits, dest) (op == 0 ? _stat##bits(path, dest) : \
+                           op == 1 ? _wstat##bits(wide, dest) : _fstat##bits(fd, dest))
+        lr_time64_t projected = expected > 2147483647LL ? -1 : expected;
+        if (QUERY(32, &small) || QUERY(32i64, &large) || QUERY(64, &full) ||
+            full.st_mtime != expected || small.st_mtime != projected ||
+            large.st_mtime != projected || small.st_size != full.st_size ||
+            large.st_size != full.st_size || small.st_mode != full.st_mode ||
+            large.st_mode != full.st_mode) status = 231 + op;
+#undef QUERY
+    }
+    if (_close(fd) && !status) status = 234;
+    return status;
+}
+
+static int timestamp_fields(void)
+{
+    struct lr_stat64 in = {0};
+    struct lr_stat32 small;
+    struct lr_stat32i64 large;
+    struct lr_stat64i32 full;
+    in.st_size = 17;
+    in.st_atime = 2147483648LL;
+    in.st_mtime = 2147483647LL;
+    in.st_ctime = 2208988800LL;
+    if (lr_project32(&small, &in) || lr_project32i64(&large, &in) ||
+        lr_project64i32(&full, &in)) return 235;
+    if (small.st_atime != -1 || small.st_mtime != 2147483647 || small.st_ctime != -1 ||
+        large.st_atime != -1 || large.st_mtime != 2147483647 || large.st_ctime != -1 ||
+        full.st_atime != in.st_atime || full.st_mtime != in.st_mtime ||
+        full.st_ctime != in.st_ctime) return 236;
+    in.st_size = 2147483648LL;
+    if (lr_project32(&small, &in) != -1 || *_errno() != 34 || small.st_size != 17 ||
+        lr_project32i64(&large, &in) || large.st_size != in.st_size) return 237;
+    return 0;
+}
+
 int path_errors(void)
 {
     const unsigned long missing[] = {53, 67, 161};
@@ -60,5 +110,6 @@ int path_errors(void)
     if (_set_doserrno(999) || _stat64("lr-missing.dat", &record) != -1 ||
         *_errno() != 2 || _get_doserrno(&dos) || dos != 2)
         return 102;
-    return status_controls();
+    int status = timestamp_fields();
+    return status ? status : status_controls();
 }
