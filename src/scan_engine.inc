@@ -194,7 +194,7 @@ int lr_vscan(const void *src, const void *pattern, int wide, lr_locale_t locale,
             int to_wide = kind == NORMAL ? default_wide != opposite : kind == LONG;
             lr_size_t set = f, limit = f;
             if (code == '[') {
-                unsigned cp = to_wide && !wide ? lr_ctype(locale)->cp : 0;
+                unsigned cp = to_wide == wide ? 0 : wide ? utf16_set : lr_ctype(locale)->cp;
                 limit += unit(fmt, limit) == '^';
                 limit += unit(fmt, limit) == ']';
                 while (unit(fmt, limit) && unit(fmt, limit) != ']') {

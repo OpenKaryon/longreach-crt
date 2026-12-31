@@ -1,9 +1,31 @@
 // SPDX-License-Identifier: MIT
 // A narrow %l[ pattern describes decoded characters. In particular a
 // CP932 trail byte equal to ']' must not terminate the set.
+// A wide-to-narrow set consumes the same UTF-16 scalars as its input.
+// Same-width conversions continue to compare individual code units.
+static constexpr unsigned utf16_set = ~0U;
+
+static unsigned wide_scalar(input text, lr_size_t i, unsigned *value)
+{
+    unsigned high = unit(text, i);
+    if (high >= 0xd800 && high <= 0xdbff) {
+        unsigned low = unit(text, i + 1);
+        if (low < 0xdc00 || low > 0xdfff)
+            return 0;
+        *value = 0x10000 + ((high - 0xd800) << 10) + low - 0xdc00;
+        return 2;
+    }
+    if (high >= 0xdc00 && high <= 0xdfff)
+        return 0;
+    *value = high;
+    return 1;
+}
+
 static unsigned set_unit(input fmt, lr_size_t i, unsigned cp, unsigned *value)
 {
-    if (!cp || fmt.wide) {
+    if (cp == utf16_set)
+        return wide_scalar(fmt, i, value);
+    if (!cp) {
         *value = unit(fmt, i);
         return 1;
     }
@@ -75,15 +97,10 @@ static lr_size_t characters(struct input text, lr_size_t start, struct input fmt
             consumed += n;
             width -= units;
         } else {
-            unsigned units = 1;
-            if (ch >= 0xd800 && ch <= 0xdbff) {
-                unsigned low = unit(text, i + 1);
-                if (low < 0xdc00 || low > 0xdfff || width < 2)
-                    break;
-                ch = 0x10000 + ((ch - 0xd800) << 10) + low - 0xdc00;
-                units = 2;
-            }
-            if (code == '[' && !in_set(ch, fmt, begin, end, 0))
+            unsigned units = wide_scalar(text, i, &ch);
+            if (!units || width < units)
+                break;
+            if (code == '[' && !in_set(ch, fmt, begin, end, utf16_set))
                 break;
             char bytes[4];
             unsigned n = lr_encode_scalar(cp, ch, bytes);

@@ -83,6 +83,39 @@ static int conversions(lr_locale_t locale)
     return 0;
 }
 
+/* The public narrow entry uses the same engine as the private wide path. */
+int lr_vscan(const void *, const void *, int, lr_locale_t, __builtin_va_list);
+
+static int wide_scan(const lr_wchar_t *format, lr_locale_t locale, ...)
+{
+    __builtin_va_list args;
+    __builtin_va_start(args, locale);
+    int assigned = lr_vscan(L"\U0001F600!", format, 1, locale, args);
+    __builtin_va_end(args);
+    return assigned;
+}
+
+static int scalar_sets(lr_locale_t utf)
+{
+    lr_wchar_t out[3] = {0};
+    int used = -1;
+    if (_sscanf_l("\xf0\x9f\x98\x80!", "%2l[\xf0\x9f\x98\x80]%n", utf, out, &used) != 1 ||
+        used != 4 || out[0] != 0xd83d || out[1] != 0xde00 || out[2]) return 39;
+    char bytes[9] = {0};
+    if (wide_scan(L"%2h[\U0001F600]%n", utf, bytes, &used) != 1 || used != 2 ||
+        (unsigned char)bytes[0] != 0xf0 || (unsigned char)bytes[1] != 0x9f ||
+        (unsigned char)bytes[2] != 0x98 || (unsigned char)bytes[3] != 0x80 || bytes[4] ||
+        wide_scan(L"%2h[^\U0001F600]", utf, bytes) != 0 ||
+        wide_scan(L"%2h[\U0001F601-\U0001F5FF]", utf, bytes) != 1 ||
+        wide_scan(L"%1h[\U0001F600]", utf, bytes) != 0) return 40;
+    lr_locale_t jp = _create_locale(LR_LC_ALL, "ja-JP.932");
+    if (!jp) return 41;
+    int count = _sscanf_l("\x81\x5d!", "%1l[\x81\x5d]%n", jp, out, &used);
+    _free_locale(jp);
+    if (count != 1 || used != 2 || out[0] != 0x2010 || out[1]) return 42;
+    return 0;
+}
+
 static int sets(lr_locale_t basic)
 {
     char word[4] = {0};
@@ -112,10 +145,11 @@ static int sets(lr_locale_t basic)
     lr_locale_t utf = _create_locale(LR_LC_ALL, "ru-RU.UTF-8");
     if (!utf) return 37;
     count = _sscanf_l("\xd0\x90\xd0\x91!", "%1l[\xd0\x90-\xd0\xaf]%n", utf, wide, &used);
+    int result = scalar_sets(utf);
     _free_locale(utf);
     if (count != 1 || used != 2 || wide[0] != 0x410 || wide[1])
         return 38;
-    return 0;
+    return result;
 }
 
 static int positive(void)
