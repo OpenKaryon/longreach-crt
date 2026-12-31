@@ -44,6 +44,7 @@
   "GetDateFormatW": 24,
   "GetTimeFormatW": 24,
   "GetLocaleInfoW": 16,
+  "GetOEMCP": 0,
   "GetTimeZoneInformation": 4,
   "SystemTimeToTzSpecificLocalTime": 12,
   "CreatePipe": 16,

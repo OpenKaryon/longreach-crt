@@ -13,7 +13,11 @@
         "putwc": "stdio_wchar.obj"
       },
       "additional_references": {
-        "__imp_AreFileApisANSI": "find.obj",
+        "__imp_AreFileApisANSI": [
+          "find.obj",
+          "path_encoding.obj"
+        ],
+        "__imp_GetOEMCP": "path_encoding.obj",
         "__imp_iswctype": "ctype.obj",
         "_set_doserrno": "pathstat.obj",
         "lr_tell_locked": [
@@ -23,6 +27,7 @@
       },
       "additional_system_references": [
         "__imp_AreFileApisANSI",
+        "__imp_GetOEMCP",
         "__imp_iswctype"
       ],
       "definitions": "82c84e20a5c5dd9852b3594b1f50dc91eac65dd94980f283d02f52f78415034e",
@@ -40,7 +45,11 @@
         "putwc": "stdio_wchar.obj"
       },
       "additional_references": {
-        "__imp_AreFileApisANSI": "find.obj",
+        "__imp_AreFileApisANSI": [
+          "find.obj",
+          "path_encoding.obj"
+        ],
+        "__imp_GetOEMCP": "path_encoding.obj",
         "__imp_iswctype": "ctype.obj",
         "_set_doserrno": "pathstat.obj",
         "lr_tell_locked": [
@@ -50,6 +59,7 @@
       },
       "additional_system_references": [
         "__imp_AreFileApisANSI",
+        "__imp_GetOEMCP",
         "__imp_iswctype"
       ],
       "definitions": "9c89b18efeebbea7662e7878ec92a6f0f0e635c9251d6cd4686c9d0830584c1a",
@@ -67,7 +77,11 @@
         "_putwc": "stdio_wchar.obj"
       },
       "additional_references": {
-        "__imp__AreFileApisANSI@0": "find.obj",
+        "__imp__AreFileApisANSI@0": [
+          "find.obj",
+          "path_encoding.obj"
+        ],
+        "__imp__GetOEMCP@0": "path_encoding.obj",
         "__imp__iswctype": "ctype.obj",
         "__set_doserrno": "pathstat.obj",
         "_lr_tell_locked": [
@@ -77,6 +91,7 @@
       },
       "additional_system_references": [
         "__imp__AreFileApisANSI@0",
+        "__imp__GetOEMCP@0",
         "__imp__iswctype"
       ],
       "definitions": "649114aac8976210c512ee66df3e09cb5fc901d820d2f974815d433bb408e62c",

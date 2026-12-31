@@ -5,10 +5,15 @@
 extern "C" __declspec(dllimport) int __stdcall MultiByteToWideChar(
     unsigned, unsigned long, const char *, int, lr_wchar_t *, int);
 
+extern "C" __declspec(dllimport) int __stdcall AreFileApisANSI(void);
+extern "C" __declspec(dllimport) unsigned __stdcall GetOEMCP(void);
+
 unsigned lr_path_codepage(void)
 {
-    /* Zero selects CP_ACP when CTYPE has no explicit Windows code page. */
-    return lr_current_ctype()->cp;
+    // Default C paths must round-trip through the system fopen and _open.
+    // Named LR locales keep their explicit page in either process mode.
+    unsigned cp = lr_current_ctype()->cp;
+    return cp || AreFileApisANSI() ? cp : GetOEMCP();
 }
 
 lr_wchar_t *lr_decode_path(const char *path, unsigned cp)

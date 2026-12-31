@@ -9,10 +9,13 @@
 extern "C" __declspec(dllimport) unsigned long __stdcall GetFullPathNameW(
     const lr_wchar_t *, unsigned long, lr_wchar_t *, lr_wchar_t **);
 
-// Status requests publish the underlying Windows failure. Search APIs
-// have a different contract and leave the caller's DOS error untouched.
+// Unlike search, status requests also publish the DOS error.
 static int path_failure(unsigned long code)
 {
+    // System stat reports an invalid filesystem spelling (including
+    // wildcards) as a missing file. Let Windows parse extended prefixes.
+    if (code == 123) // ERROR_INVALID_NAME
+        code = 2;    // ERROR_FILE_NOT_FOUND
     _set_doserrno(code);
     return lr_io_failure(code);
 }

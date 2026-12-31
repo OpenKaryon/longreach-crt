@@ -9,6 +9,15 @@ OS __declspec(noreturn) void __cdecl exit(int);
 OS int __cdecl puts(const char *);
 OS int *__cdecl _errno(void);
 OS unsigned __stdcall GetACP(void);
+OS unsigned __stdcall GetOEMCP(void);
+OS int __stdcall WriteFile(void *, const void *, unsigned long, unsigned long *, void *);
+OS void *__cdecl native_open(const char *, const char *);
+OS int __cdecl native_get(void *);
+OS int __cdecl native_close(void *);
+OS int __cdecl _open(const char *, int, ...);
+OS int __cdecl _read(int, void *, unsigned);
+OS int __cdecl _close(int);
+int __cdecl _stat64(const char *, struct lr_stat64 *);
 OS void __stdcall SetFileApisToOEM(void);
 OS void __stdcall SetFileApisToANSI(void);
 OS int __stdcall MultiByteToWideChar(unsigned, unsigned long, const char *, int, lr_wchar_t *, int);
@@ -85,6 +94,58 @@ static int legacy(void)
 
 static const lr_wchar_t *const paths[] = {L"lr-cp-a.dat", L"lr-cp-b\u65e5.dat", L"lr-cp-c.dat"};
 
+static int reopen(int expected)
+{
+    struct lr_finddata64 entry;
+    struct lr_stat64 info;
+    search_handle h = _findfirst64("lr-pair-\x80.dat", &entry);
+    if (h == -1 || _findclose(h) || entry.size != expected ||
+        (unsigned char)entry.name[8] != 0x80 || _stat64(entry.name, &info) ||
+        info.st_size != expected) return 201;
+    void *file = native_open(entry.name, "rb");
+    if (!file) return 202;
+    int byte = native_get(file);
+    if (native_close(file) || byte != 'A' + expected - 1) return 203;
+    int fd = _open(entry.name, 0x8000);
+    if (fd < 0) return 204;
+    unsigned char value;
+    int n = _read(fd, &value, 1);
+    if (_close(fd) || n != 1 || value != byte) return 205;
+    return 0;
+}
+
+// Two distinct names have the same byte spelling in different modes.
+// The three target guest configurations use 1251/866 or 1252/437.
+static int path_pair(void)
+{
+    static lr_wchar_t names[2][16] = {L"lr-pair-x.dat", L"lr-pair-x.dat"};
+    unsigned cp = GetACP(), oem = GetOEMCP();
+    if (!((cp == 1251 && oem == 866) || (cp == 1252 && oem == 437))) return 0;
+    int count = 0, status = 0;
+    for (int i = 0; i < 2; ++i) {
+        if (!MultiByteToWideChar(i ? cp : oem, 8, "\x80", 1, &names[i][8], 1)) {
+            status = 206;
+            break;
+        }
+        void *file = CreateFileW(names[i], 0x40000000UL, 0, 0, 1, 0x80, 0);
+        if (file == (void *)-1) { status = 207; break; }
+        ++count;
+        unsigned long n;
+        int ok = WriteFile(file, i ? "BB" : "A", i + 1, &n, 0);
+        if (!CloseHandle(file) || !ok || n != (unsigned)i + 1) { status = 208; break; }
+    }
+    if (!status && !lr_set_ctype("C")) status = 209;
+    if (!status) status = reopen(2);
+    if (!status) {
+        SetFileApisToOEM();
+        status = reopen(1);
+        SetFileApisToANSI();
+    }
+    while (count)
+        if (!DeleteFileW(names[--count]) && !status) status = 210;
+    return status;
+}
+
 // This single-threaded test owns the process-wide file API mode.
 // Pick an exact ACP name whose first non-ASCII byte would be read
 // differently by the OEM APIs on the supported guest installations.
@@ -93,16 +154,14 @@ static int oem_mode(void)
     static lr_wchar_t path[] = L"lr-mode-x.dat";
     char pattern[40];
     unsigned cp = GetACP();
-    if (!lr_set_ctype("C")) return 190;
+    // Explicit LR pages must stay fixed even when they happen to equal ACP.
+    if (!lr_set_ctype(cp == 1251 ? "ru-RU.1251" : cp == 1252 ? "en-US.1252" : "en-US.UTF-8"))
+        return 190;
     if (cp == 1251 || cp == 1252) {
         if (!MultiByteToWideChar(cp, 8, "\x80", 1, &path[8], 1)) return 191;
     } else {
+        cp = 65001;
         path[8] = 0x00e9;
-        char bytes[8];
-        lr_wchar_t roundtrip;
-        int n = WideCharToMultiByte(cp, 0, path + 8, 1, bytes, 8, 0, 0);
-        if (!n || !MultiByteToWideChar(cp, 8, bytes, n, &roundtrip, 1) || roundtrip != path[8])
-            path[8] = 'x';
     }
     int length = WideCharToMultiByte(cp, 0, path, -1, pattern, sizeof(pattern), 0, 0);
     if (!length) return 192;
@@ -198,6 +257,7 @@ __declspec(noreturn) void __cdecl find_time_entry(void)
         ++created;
         if (!CloseHandle(file)) status = 84;
     }
+    if (!status) status = path_pair();
     if (!status) status = oem_mode();
     if (!status) status = non_acp();
     while (created)
