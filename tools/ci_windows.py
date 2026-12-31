@@ -46,6 +46,33 @@ def fixtures(directory):
     return protected, protected.stat().st_mtime_ns
 
 
+OPTIONAL = {
+    "native_locale": {
+        "SKIP native Japanese LC_CTYPE unavailable",
+        "SKIP native Japanese LC_MONETARY unavailable",
+        "SKIP native UTF-8 locale unavailable",
+        "SKIP native UTF-8 LC_CTYPE unavailable",
+    },
+}
+
+
+def check_output(stem, lines, expected):
+    pending = OPTIONAL.get(stem, set()).copy()
+    output = []
+    skipped = 0
+    for line in lines:
+        if line.startswith("SKIP "):
+            if line not in pending:
+                raise ValueError(("unexpected or repeated skip", stem, line))
+            pending.remove(line)
+            skipped += 1
+        else:
+            output.append(line)
+    if output != expected:
+        raise ValueError(("output mismatch", stem, expected, lines))
+    return skipped
+
+
 def check(directory, image, expected, security):
     if security:
         protected, timestamp = fixtures(directory)
@@ -54,12 +81,13 @@ def check(directory, image, expected, security):
     lines = process.stdout.decode("ascii", "replace").splitlines()
     for line in lines:
         print("  " + line, flush=True)
-    if process.returncode or [s for s in lines if not s.startswith("SKIP ")] != expected:
-        raise ValueError(("exit or output mismatch", process.returncode, expected))
+    if process.returncode:
+        raise ValueError(("exit status", process.returncode))
+    skipped = check_output(image.stem, lines, expected)
     if security and (protected.read_bytes() != b"unchanged" or
                      protected.stat().st_mtime_ns != timestamp):
         raise ValueError("protected file changed")
-    return sum(s.startswith("SKIP ") for s in lines)
+    return skipped
 
 
 def main():
