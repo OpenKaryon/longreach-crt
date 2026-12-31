@@ -13,6 +13,11 @@ OS unsigned __stdcall GetOEMCP(void);
 OS int __stdcall WriteFile(void *, const void *, unsigned long, unsigned long *, void *);
 OS void *__cdecl native_open(const char *, const char *);
 OS int __cdecl native_get(void *);
+OS void *__cdecl native_wopen(const lr_wchar_t *, const lr_wchar_t *);
+OS int __cdecl native_error(void *);
+OS int __cdecl native_eof(void *);
+OS int __cdecl native_snprintf(char *, lr_size_t, const char *, ...);
+OS int __stdcall AreFileApisANSI(void);
 OS int __cdecl native_close(void *);
 OS int __cdecl _open(const char *, int, ...);
 OS int __cdecl _read(int, void *, unsigned);
@@ -94,24 +99,83 @@ static int legacy(void)
 
 static const lr_wchar_t *const paths[] = {L"lr-cp-a.dat", L"lr-cp-b\u65e5.dat", L"lr-cp-c.dat"};
 
-static int reopen(int expected)
+struct observation {
+    int byte, error, eof, close, read_errno;
+    int fd_byte, count, fd_close;
+};
+
+static void observe(const char *path, struct observation *out)
 {
+    void *file = native_open(path, "rb");
+    out->byte = out->error = out->eof = out->close = -1;
+    if (file) {
+        *_errno() = 0;
+        out->byte = native_get(file);
+    }
+    out->read_errno = *_errno();
+    if (file) {
+        out->error = native_error(file);
+        out->eof = native_eof(file);
+        out->close = native_close(file);
+    }
+    // Always collect the descriptor result, even if the stream failed.
+    int fd = _open(path, 0x8000);
+    unsigned char value = 0;
+    out->count = fd < 0 ? -1 : _read(fd, &value, 1);
+    out->fd_byte = value;
+    out->fd_close = fd < 0 ? -1 : _close(fd);
+}
+
+static void report(const char *label, const struct observation *obs)
+{
+    char line[256];
+    if (native_snprintf(line, sizeof(line),
+        "%s fgetc=%d errno=%d ferror=%d feof=%d fclose=%d read=%d byte=%d close=%d",
+        label, obs->byte, obs->read_errno, obs->error, obs->eof, obs->close,
+        obs->count, obs->fd_byte, obs->fd_close) > 0) puts(line);
+}
+
+static int check_observation(const struct observation *obs, int expected)
+{
+    if (obs->error < 0) return 202;
+    if (obs->error || obs->eof || obs->byte < 0) return 221;
+    if (obs->close) return 222;
+    if (obs->byte != expected) return 203;
+    if (obs->fd_close < 0) return 204;
+    if (obs->fd_close || obs->count != 1 || obs->fd_byte != expected) return 205;
+    return 0;
+}
+
+static int reopen(int expected, const lr_wchar_t *wide)
+{
+    static const char pattern[] = "lr-pair-\x80.dat";
+    struct observation original, returned;
+    observe(pattern, &original);
     struct lr_finddata64 entry;
     struct lr_stat64 info;
-    search_handle h = _findfirst64("lr-pair-\x80.dat", &entry);
+    search_handle h = _findfirst64(pattern, &entry);
     if (h == -1 || _findclose(h) || entry.size != expected ||
-        (unsigned char)entry.name[8] != 0x80 || _stat64(entry.name, &info) ||
-        info.st_size != expected) return 201;
-    void *file = native_open(entry.name, "rb");
-    if (!file) return 202;
-    int byte = native_get(file);
-    if (native_close(file) || byte != 'A' + expected - 1) return 203;
-    int fd = _open(entry.name, 0x8000);
-    if (fd < 0) return 204;
-    unsigned char value;
-    int n = _read(fd, &value, 1);
-    if (_close(fd) || n != 1 || value != byte) return 205;
-    return 0;
+        _stat64(entry.name, &info) || info.st_size != expected) return 201;
+    for (unsigned i = 0; i < sizeof(pattern); ++i)
+        if (entry.name[i] != pattern[i]) return 223;
+    observe(entry.name, &returned);
+    void *file = native_wopen(wide, L"rb");
+    int unit = file ? native_get(file) : -1;
+    int closed = file ? native_close(file) : -1;
+    int wanted = 'A' + expected - 1;
+    int status = check_observation(&returned, wanted);
+    if (!status) status = check_observation(&original, wanted);
+    if (!status && (closed || unit != wanted)) status = 224;
+    if (status) {
+        char line[192];
+        if (native_snprintf(line, sizeof(line),
+            "ACP=%u OEMCP=%u ANSI=%d name=%02x size=%d wanted=%d wide=%d fclose=%d",
+            GetACP(), GetOEMCP(), AreFileApisANSI(), (unsigned char)entry.name[8],
+            expected, wanted, unit, closed) > 0) puts(line);
+        report("literal", &original);
+        report("returned", &returned);
+    }
+    return status;
 }
 
 // Two distinct names have the same byte spelling in different modes.
@@ -135,10 +199,10 @@ static int path_pair(void)
         if (!CloseHandle(file) || !ok || n != (unsigned)i + 1) { status = 208; break; }
     }
     if (!status && !lr_set_ctype("C")) status = 209;
-    if (!status) status = reopen(2);
+    if (!status) status = reopen(2, names[1]);
     if (!status) {
         SetFileApisToOEM();
-        status = reopen(1);
+        status = reopen(1, names[0]);
         SetFileApisToANSI();
     }
     while (count)
