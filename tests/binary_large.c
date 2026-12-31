@@ -6,6 +6,7 @@
 #define OS __declspec(dllimport)
 OS __declspec(noreturn) void __cdecl exit(int);
 OS int __cdecl puts(const char *);
+OS int *__cdecl _errno(void);
 OS void *__cdecl native_open(const char *, const char *);
 OS int __cdecl native_close(void *);
 OS void *__stdcall CreateFileW(const lr_wchar_t *, unsigned long, unsigned long, void *, unsigned long, unsigned long, void *);
@@ -111,6 +112,20 @@ static int check_status(void *file, long long bytes)
     if (bytes <= 2147483647LL) {
         CHECK_STATUS(32, 57);
         CHECK_STATUS(64i32, 60);
+    } else {
+        // The signed 32-bit status view rejects overflow before publication.
+        // The unsigned find record has a different low-DWORD contract.
+        struct lr_stat64i32 record;
+        unsigned char *bytes_out = (unsigned char *)&record;
+        for (unsigned op = 0; op < 3; ++op) {
+            for (unsigned i = 0; i < sizeof(record); ++i) bytes_out[i] = 0xa5;
+            *_errno() = 0;
+            int result = op == 0 ? _stat64i32("lr-binary-large.dat", &record) :
+                         op == 1 ? _wstat64i32(name, &record) : _fstat64i32(fd, &record);
+            if (result != -1 || *_errno() != 34) return 63 + (int)op;
+            for (unsigned i = 0; i < sizeof(record); ++i)
+                if (bytes_out[i] != 0xa5) return 66 + (int)op;
+        }
     }
 #undef CHECK_STATUS
 #undef MATCH
@@ -119,7 +134,8 @@ static int check_status(void *file, long long bytes)
 
 static int exercise(void *file)
 {
-    const long long offsets[] = {2147483659LL, 4294967333LL, 5368709124LL};
+    const long long offsets[] = {2147483646LL, 2147483647LL, 2147483659LL,
+                                 4294967333LL, 5368709124LL};
     if (lr_stream_use_binary_position(file)) return 1;
     if (fputc('S', file) != 'S' || fflush(file)) return 8;
     rewind(file);
@@ -140,12 +156,14 @@ static int exercise(void *file)
         long long position = _ftelli64(file);
         _unlock_file(file);
         if (written != 'A' + (int)i || position != offsets[i] + 1 || fflush(file)) return 4;
+        int status = check_status(file, position);
+        if (status) return status;
         if (fsetpos(file, &cookie) || fgetc(file) != 'A' + (int)i) return 5;
         if (ungetc('Q', file) != 'Q' || _ftelli64(file) != offsets[i] ||
             fgetc(file) != 'Q' || fflush(file) || _ftelli64(file) != offsets[i] + 1) return 6;
         if (_fseeki64(file, -1, 1) || fgetc(file) != 'A' + (int)i) return 7;
     }
-    return check_status(file, 5368709125LL);
+    return 0;
 }
 
 __declspec(noreturn) void __cdecl binary_large_entry(void)

@@ -6,6 +6,7 @@
 #define OS __declspec(dllimport)
 OS __declspec(noreturn) void __cdecl exit(int);
 OS int __cdecl puts(const char *);
+OS int *__cdecl _errno(void);
 OS int __stdcall SetEnvironmentVariableW(const lr_wchar_t *, const lr_wchar_t *);
 OS struct lr_tm *__cdecl _localtime32(const lr_time32_t *);
 OS struct lr_tm *__cdecl _localtime64(const lr_time64_t *);
@@ -23,6 +24,28 @@ static int matches(const char *text, const char *expected)
     while (*expected)
         if (*text++ != *expected++) return 0;
     return !*text;
+}
+
+static int time32_boundary(void)
+{
+    // localtime32 accepts the full positive time32 range. The documented
+    // mktime32 conversion ceiling is earlier, at 2038-01-18 23:59:59 UTC.
+    const lr_time32_t samples[] = {2147471999, 2147472000, 2147483647};
+    const lr_wchar_t *zones[] = {L"UTC", L"PST8"};
+    for (unsigned z = 0; z < 2; ++z) {
+        if (!SetEnvironmentVariableW(L"TZ", zones[z])) return 60;
+        for (unsigned i = 0; i < 3; ++i) {
+            struct lr_tm *p = _localtime32(&samples[i]);
+            if (!p) return 61;
+            struct lr_tm t = *p;
+            if (_mktime64(&t) != samples[i]) return 62;
+            t = *p;
+            *_errno() = 0;
+            if (_mktime32(&t) != (i ? -1 : samples[i]) || (i && *_errno() != 22))
+                return 63;
+        }
+    }
+    return 0;
 }
 
 static int calendar(void)
@@ -140,6 +163,7 @@ static int conversions(void)
 __declspec(noreturn) void __cdecl calendar_locale_entry(void)
 {
     int result = calendar();
+    if (!result) result = time32_boundary();
     if (!result) result = conversions();
     lr_thread_shutdown();
     lr_stdio_shutdown();
