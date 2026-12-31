@@ -1,7 +1,10 @@
 # Longreach CRT
 
 A compact MIT-licensed compatibility layer over the operating system's
-msvcrt.dll, built on Linux with LLVM, Clang and LLD.
+msvcrt.dll, built on Linux with LLVM, Clang and LLD. All implementation
+units, including the optional wcsnlen provider, use freestanding C++23.
+Applications keep the C ABI. They can still use a C compiler and linker.
+No target C++ standard library, exceptions or RTTI are required.
 
 | Target | Minimum OS | time_t | off_t | lconv bytes |
 | --- | --- | ---: | ---: | ---: |

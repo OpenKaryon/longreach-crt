@@ -1,8 +1,7 @@
 # Reproducing accepted packages
 
-The accepted compact libraries include the native-boundary corrections
-recorded in docs/verification.md. tests/reference.json records every accepted installed file and
-the three package manifest digests. Source and include paths are recorded
+See docs/verification.md for the scope of each run. tests/reference.json
+records every installed file and the three package manifest digests. Source and include paths are recorded
 in the manifests. For an exact comparison use Linux x86-64 with LLVM
 21.1.8 and source mounted at /project. Set LLVM_BIN=/opt/llvm-21/bin when
 using that compiler layout. No network is needed for the build.
@@ -15,6 +14,19 @@ project archives and two system import libraries per target. The manifest
 separates object sources, extra flags, host stack references and generated
 OS imports. Build proof DLLs and maps stay outside the installed kits.
 The proof checks required native owners and target PE versions.
+
+Keep cflags for freestanding C clients. implementation_flags records the
+C++23 implementation flags. Apply the per-object extra_flags as well for
+the core packages. The optional provider includes all of its implementation
+flags in its own manifest. Each unit uses -nostdinc, -fno-exceptions and
+-fno-rtti. Global constructors and exit-time destructors are compile
+errors. ABI checks reject initializer and compiler TLS sections.
+
+tests/abi.json is independent of the output hashes. For each profile it
+pins the original sorted external definitions and system references from
+the C11 manifest at ef587f5. The digest covers UTF-8 names separated by LF
+without a final newline. The host stack probe is a separate field. Do not
+refresh these values for a source-only migration.
 
 The package source includes only original MIT code and the host audit
 tools identified in provenance.json. The Python interpreter and LLVM
@@ -32,15 +44,19 @@ Results from an earlier application binary do not qualify a replacement.
 
 Each optional package is under /output/wcsnlen/TARGET. Link its
 longreach-h5-wcsnlen.lib before @link.rsp and keep exactly one provider.
-The archive matches the accepted optional archive. Its new manifest
-describes the independent build and differs from the earlier supplement.
+The optional archive has its own reference digest and provider check.
 
 ## Positive consumer checks
+
+Build all three core kits and all three optional wcsnlen archives before
+running this full set. Use a fresh output directory for each build.
 
     python3 -B tools/check.py /output
 
 This links eight small EXEs per target using only installed headers and
-archives. The checks cover system allocation pairs, locale input, calendar
+archives. The C caller also compares the initial 256 byte classifications,
+mixed integer and floating-point scan destinations, and bounded numeric
+fields with inline and allocated storage. The checks cover system allocation pairs, locale input, calendar
 and TLS cleanup, binary wide lines, failed seeks, native locale snapshots,
 the 152-byte lconv adapter, native append/text/pipe behavior and sparse
 binary positions above 2 and 4 GiB. Separate test import libraries and the

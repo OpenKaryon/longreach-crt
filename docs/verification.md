@@ -1,8 +1,33 @@
 # Candidate verification
 
-## Epoch, implicit conversion and enumeration
+## Freestanding C++23 candidate
 
-The current tests/reference.json covers the follow-up to 93bb92d with
+The current tests/reference.json covers the three LLVM 21.1.8 packages
+built at /project. The C11 reference for this migration is ef587f5.
+The 60 implementation units compile as C++23. The host supplies stack
+probes and startup as before. No C++ runtime library enters the kits.
+
+| Target | Objects | External definitions | libraries.json SHA-256 |
+| --- | ---: | ---: | --- |
+| xp-x86 | 58 | 344 | `df478db65f50f2cf4ea3d995928d6e09e1ad6865d6e5b90d6284001b68bb04c8` |
+| xp-x64 | 56 | 331 | `d5c6f046b47b5fb5737deb208f2b2283f52fb1edc87509f491442bb9c1487207` |
+| win7-x64-mingw13 | 57 | 333 | `8a76172114a6212a8841f83892f9d46726fa52e5a5c2544d36d533a941cbe998` |
+
+The counts exclude the optional wcsnlen archive. The installed headers,
+response files and OS import libraries match the C11 packages byte for
+byte. Comparing external names per object, including wcsnlen, found the
+same definitions and undefined references. Linker and ABI checks passed
+on all three profiles.
+
+The same eight positive programs per profile were linked against both
+implementations. All 48 runs returned zero on Windows 11 build 26200.
+The host CRT rejected the native UTF-8 selection in both implementations.
+These runs do not qualify the new packages on XP, Windows 7 or Wine.
+Full consumer SDKs were outside this comparison.
+
+## C11 epoch, implicit conversion and enumeration at ef587f5
+
+The previous reference covered the follow-up to 93bb92d with
 Linux LLVM 21.1.8 at /project. Only difference.obj, find.obj and
 wcrtomb.obj changed in the consumer archive. Both OS import libraries
 changed. All three IAT archives, installed headers, ABI tags and optional
