@@ -73,6 +73,10 @@ static int parse(const lr_wchar_t *p, lr_zone_rule *rule)
     lr_zone *zone = &rule->win;
     if (!label(&p, zone->standard_name))
         return 0;
+    // The system CRT accepts a bare three-letter label (e.g. UTC)
+    // with zero bias. A sign, if present, still requires a number.
+    if (!*p)
+        return 1;
     int sign = *p == '-' ? -1 : 1;
     if (*p == '-' || *p == '+')
         ++p;

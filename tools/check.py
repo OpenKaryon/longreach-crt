@@ -55,7 +55,8 @@ def build(output, name, spec, security=False):
         invoke(work, "clang", "--target=" + spec["gnu"], "-march=" + spec["cpu"],
                "-nostdinc", "-c", ROOT / "src/frame.S", "-o", "frame.obj")
         kernel_sizes = {"CreatePipe": 16, "WriteFile": 20, "CreateFileW": 28,
-                        "CloseHandle": 4, "DeleteFileW": 4, "DeviceIoControl": 32}
+                        "CloseHandle": 4, "DeleteFileW": 4, "DeviceIoControl": 32,
+                        "SetEnvironmentVariableW": 8}
         if security:
             kernel_sizes.update(CreateThread=24, CreateEventW=16, SetEvent=4, GetExitCodeThread=8)
         kernel = ["LIBRARY kernel32.dll", "EXPORTS"]
@@ -86,7 +87,7 @@ def build(output, name, spec, security=False):
         invoke(work, "clang", *flags, "-idirafter", ROOT / "include",
                ROOT / "tests/path_errors.c", "-o", "path_errors.obj")
         ConsumerProfile(spec).check_objects(invoke, work, ["path_errors.obj"])
-        for probe in ("file_modes", "binary_large", "find_time"):
+        for probe in ("file_modes", "binary_large", "find_time", "calendar_locale"):
             extra = ["path_errors.obj"] if probe == "find_time" else []
             invoke(work, "clang", *flags, ROOT / ("tests/" + probe + ".c"), "-o", probe + ".obj")
             invoke(work, "lld-link", *common, "/entry:" + probe + "_entry", "/out:" + probe + ".exe",
@@ -104,7 +105,7 @@ def build(output, name, spec, security=False):
         allowed["kernel32.dll"].update(kernel_sizes)
         record = dict(target=spec["gnu"], subsystem=spec["subsystem"], sha256={}, imports={})
         probes = ["positive", "wcsnlen", "stdio_lines", "seek_failure", "native_locale",
-                  "file_modes", "binary_large", "wide_ctype", "find_time"]
+                  "file_modes", "binary_large", "wide_ctype", "find_time", "calendar_locale"]
         if security:
             invoke(work, "clang", *flags, ROOT / "tests/security/windows.c", "-o", "security.obj")
             ConsumerProfile(spec).check_objects(invoke, work, ["security.obj"])

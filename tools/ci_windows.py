@@ -18,6 +18,7 @@ FUNCTIONAL = {
     "binary_large": "large binary FILE",
     "file_modes": "native FILE modes",
     "find_time": "directory times",
+    "calendar_locale": "calendar and locale",
     "native_locale": "native locale boundary",
     "seek_failure": "failed seek position",
     "stdio_lines": "wide lines",
