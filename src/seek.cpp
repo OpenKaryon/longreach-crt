@@ -8,7 +8,7 @@ extern "C" __declspec(dllimport) int __cdecl _fileno(void *);
 extern "C" __declspec(dllimport) long long __cdecl _lseeki64(int, long long, int);
 extern "C" __declspec(dllimport) int *__cdecl _errno(void);
 
-static long long tell_locked(lr_stream *s, void *file)
+long long lr_tell_locked(lr_stream *s, void *file)
 {
     if (s->position >= 0)
         return s->position;
@@ -38,7 +38,7 @@ int lr_seek_binary_locked(lr_stream *s, void *file, long long offset, int origin
     // A failed rewind or rollback may have invalidated the counter.
     // Ask FILE for its logical position before discarding buffered input.
     // If even that is unavailable, leave the native cursor untouched.
-    long long previous = tell_locked(s, file);
+    long long previous = lr_tell_locked(s, file);
     if (previous < 0)
         return -1;
     if (origin == 1) {
@@ -100,6 +100,6 @@ extern "C" long long __cdecl lr_ftelli64(lr_stream *s)
     if (lr_lock_file(s))
         return -1;
     Owner<lr_stream, lr_unlock_file> lock(s);
-    long long value = s->file ? tell_locked(s, s->file) : _lseeki64(s->fd, 0, 1);
+    long long value = s->file ? lr_tell_locked(s, s->file) : _lseeki64(s->fd, 0, 1);
     return value;
 }

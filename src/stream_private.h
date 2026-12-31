@@ -63,6 +63,8 @@ extern lr_stream *lr_standard_channels[3];
 lr_stream *lr_stream_reserve(void);
 void lr_stream_commit(lr_stream *, void *file);
 unsigned lr_stream_detach_file(void *file);
+// Caller holds the FILE lock. -1 is an unknown binary position, not native mode.
+long long lr_tell_locked(lr_stream *, void *);
 int lr_seek_binary_locked(lr_stream *, void *, long long, int);
 
 #ifdef __cplusplus

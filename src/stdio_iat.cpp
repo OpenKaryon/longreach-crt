@@ -51,7 +51,7 @@ extern "C" long __cdecl ftell(void *file)
     lr_stream *s = acquire(file);
     if (!s)
         return -1;
-    long long pos = s->position >= 0 ? s->position : lr_os_ftell(file);
+    long long pos = s->position == LR_NATIVE_POSITION ? lr_os_ftell(file) : lr_tell_locked(s, file);
     release(s);
     if (pos > 2147483647LL) {
         *_errno() = 34;

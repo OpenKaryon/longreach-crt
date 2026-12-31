@@ -9,12 +9,17 @@
         "__imp_getwc": "stdio_wchar.obj",
         "__imp_putwc": "stdio_wchar.obj",
         "getwc": "stdio_wchar.obj",
+        "lr_tell_locked": "seek.obj",
         "putwc": "stdio_wchar.obj"
       },
       "additional_references": {
         "__imp_AreFileApisANSI": "find.obj",
         "__imp_iswctype": "ctype.obj",
-        "_set_doserrno": "pathstat.obj"
+        "_set_doserrno": "pathstat.obj",
+        "lr_tell_locked": [
+          "stdio_cookie.obj",
+          "stdio_iat.obj"
+        ]
       },
       "additional_system_references": [
         "__imp_AreFileApisANSI",
@@ -31,12 +36,17 @@
         "__imp_getwc": "stdio_wchar.obj",
         "__imp_putwc": "stdio_wchar.obj",
         "getwc": "stdio_wchar.obj",
+        "lr_tell_locked": "seek.obj",
         "putwc": "stdio_wchar.obj"
       },
       "additional_references": {
         "__imp_AreFileApisANSI": "find.obj",
         "__imp_iswctype": "ctype.obj",
-        "_set_doserrno": "pathstat.obj"
+        "_set_doserrno": "pathstat.obj",
+        "lr_tell_locked": [
+          "stdio_cookie.obj",
+          "stdio_iat.obj"
+        ]
       },
       "additional_system_references": [
         "__imp_AreFileApisANSI",
@@ -53,12 +63,17 @@
         "__imp__getwc": "stdio_wchar.obj",
         "__imp__putwc": "stdio_wchar.obj",
         "_getwc": "stdio_wchar.obj",
+        "_lr_tell_locked": "seek.obj",
         "_putwc": "stdio_wchar.obj"
       },
       "additional_references": {
         "__imp__AreFileApisANSI@0": "find.obj",
         "__imp__iswctype": "ctype.obj",
-        "__set_doserrno": "pathstat.obj"
+        "__set_doserrno": "pathstat.obj",
+        "_lr_tell_locked": [
+          "stdio_cookie.obj",
+          "stdio_iat.obj"
+        ]
       },
       "additional_system_references": [
         "__imp__AreFileApisANSI@0",

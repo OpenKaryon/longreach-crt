@@ -7,6 +7,7 @@
 
 #define OS __declspec(dllimport)
 OS __declspec(noreturn) void __cdecl exit(int);
+OS int *__cdecl _errno(void);
 OS int __cdecl puts(const char *);
 OS void *__cdecl tmpfile(void);
 OS int __cdecl native_close(void *);
@@ -16,6 +17,43 @@ OS lr_size_t __cdecl fwrite(const void *, lr_size_t, lr_size_t, void *);
 OS lr_size_t __cdecl fread(void *, lr_size_t, lr_size_t, void *);
 OS int __cdecl _fseeki64(void *, long long, int);
 OS long long __cdecl _ftelli64(void *);
+
+OS int __cdecl fseek(void *, long, int);
+OS long __cdecl ftell(void *);
+OS int __cdecl fgetpos(void *, long long *);
+OS int __cdecl fsetpos(void *, const long long *);
+OS int __cdecl fputws(const lr_wchar_t *, void *);
+
+static int recover(void *file)
+{
+    if (lr_stream_use_binary_position(file)) return 31;
+    lr_stream *view = lr_stream_view(file);
+    long long start = -1;
+    if (!view || fgetpos(file, &start) || start) return 32;
+    for (int i = 0; i < 2; ++i) {
+        char first;
+        if (fwrite("abcdef", 1, 6, file) != 6 || _fseeki64(file, 0, 0) ||
+            fread(&first, 1, 1, file) != 1 || first != 'a') return 33;
+        view->position = -1; // Lost counter with live read-ahead.
+        long long cookie = -1;
+        if (ftell(file) != 1 || fgetpos(file, &cookie) || cookie != 1) return 34;
+        if (i ? fsetpos(file, &start) : fseek(file, 0, 0)) return 35;
+        if (view->position || fputws(L"A\uffffB", file) < 0 || _ftelli64(file) != 6)
+            return 36;
+        if (fseek(file, 0, 0)) return 37;
+    }
+    // A native long cannot safely recover this cursor. Leave both the
+    // output cookie and the descriptor unchanged on failure.
+    if (_fseeki64(file, 5368709137LL, 0)) return 38;
+    view->position = -1;
+    long long saved = -9;
+    if (ftell(file) != -1 || *_errno() != 34 ||
+        fgetpos(file, &saved) != -1 || *_errno() != 34 || saved != -9 ||
+        fseek(file, 0, 0) != -1 || *_errno() != 34 ||
+        fsetpos(file, &start) != -1 || *_errno() != 34 ||
+        _ftelli64(file) != -1 || *_errno() != 34) return 39;
+    return 0;
+}
 
 static int exercise(int adapted)
 {
@@ -51,6 +89,13 @@ __declspec(noreturn) void __cdecl seek_failure_entry(void)
     int native = exercise(0);
     int adapted = exercise(1);
     if (!adapted) adapted = exercise(2);
+    if (!adapted) {
+        void *file = tmpfile();
+        if (!file) exit(30);
+        adapted = recover(file);
+        lr_stream_forget(file);
+        if (native_close(file) && !adapted) adapted = 40;
+    }
     lr_thread_shutdown();
     lr_stdio_shutdown();
     if (!native && !adapted && puts("Longreach CRT failed seek position OK") < 0)

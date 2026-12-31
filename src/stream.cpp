@@ -384,7 +384,7 @@ extern "C" int __cdecl lr_fseek(lr_stream *stream, long offset, int origin)
     int status;
     if (!stream->file)
         status = _lseeki64(stream->fd, offset, origin) < 0 ? -1 : 0;
-    else if (stream->position >= 0)
+    else if (stream->position != LR_NATIVE_POSITION)
         status = lr_seek_binary_locked(stream, stream->file, offset, origin);
     else
         status = lr_os_fseek(stream->file, offset, origin);

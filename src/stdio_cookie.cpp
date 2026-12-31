@@ -5,8 +5,8 @@ extern "C" __declspec(dllimport) int __cdecl lr_os_fgetpos(void *, long long *);
 extern "C" __declspec(dllimport) int __cdecl lr_os_fsetpos(void *, const long long *);
 extern "C" __declspec(dllimport) void __cdecl lr_os_rewind(void *);
 
-/* Keep native cookies opaque on ordinary streams. An explicit binary
-   seek selects Longreach's own 64-bit position contract for this FILE. */
+/* Keep native cookies opaque. Losing a binary counter does not
+   change the positioning contract selected at registration. */
 extern "C" int __cdecl fgetpos(void *file, long long *cookie)
 {
     if (!file || !cookie) {
@@ -17,12 +17,13 @@ extern "C" int __cdecl fgetpos(void *file, long long *cookie)
     auto *s = lock.get();
     if (!s)
         return -1;
-    int result = 0;
-    if (s->position < 0)
-        result = lr_os_fgetpos(file, cookie);
-    else
-        *cookie = s->position;
-    return result;
+    if (s->position == LR_NATIVE_POSITION)
+        return lr_os_fgetpos(file, cookie);
+    long long value = lr_tell_locked(s, file);
+    if (value < 0)
+        return -1;
+    *cookie = value;
+    return 0;
 }
 
 extern "C" int __cdecl fsetpos(void *file, const long long *cookie)
@@ -35,9 +36,9 @@ extern "C" int __cdecl fsetpos(void *file, const long long *cookie)
     auto *s = lock.get();
     if (!s)
         return -1;
-    int result = s->position < 0 ? lr_os_fsetpos(file, cookie)
-                                : lr_seek_binary_locked(s, file, *cookie, 0);
-    return result;
+    if (s->position == LR_NATIVE_POSITION)
+        return lr_os_fsetpos(file, cookie);
+    return lr_seek_binary_locked(s, file, *cookie, 0);
 }
 
 extern "C" void __cdecl rewind(void *file)
