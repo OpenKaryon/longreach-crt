@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 import re
 from pathlib import Path
 import shutil
@@ -14,7 +15,9 @@ from config import targets
 from inspect_coff import inspect
 
 
-def build(output, name, spec):
+def build(output, name, spec, security=False):
+    if security and os.environ.get("GITHUB_ACTIONS") != "true":
+        raise ValueError("security checks require GitHub Actions")
     kit = output / "h5-libs" / name
     metadata = json.loads((kit / "libraries.json").read_text())
     proof = output / "positive" / name
@@ -47,6 +50,8 @@ def build(output, name, spec):
                "-nostdinc", "-c", ROOT / "src/frame.S", "-o", "frame.obj")
         kernel_sizes = {"CreatePipe": 16, "WriteFile": 20, "CreateFileW": 28,
                         "CloseHandle": 4, "DeleteFileW": 4, "DeviceIoControl": 32}
+        if security:
+            kernel_sizes.update(CreateThread=24, CreateEventW=16, SetEvent=4, GetExitCodeThread=8)
         kernel = ["LIBRARY kernel32.dll", "EXPORTS"]
         for symbol, size in sorted(kernel_sizes.items()):
             kernel.append(" " + symbol + ("@%d" % size if spec["bits"] == 32 else ""))
@@ -85,7 +90,16 @@ def build(output, name, spec):
                                      "setlocale", "localeconv", "_snprintf", "fopen", "_open_osfhandle", "_fdopen"})
         allowed["kernel32.dll"].update(kernel_sizes)
         record = dict(target=spec["gnu"], subsystem=spec["subsystem"], sha256={}, imports={})
-        for stem in ("positive", "wcsnlen", "stdio_lines", "seek_failure", "native_locale", "file_modes", "binary_large", "wide_ctype"):
+        probes = ["positive", "wcsnlen", "stdio_lines", "seek_failure", "native_locale",
+                  "file_modes", "binary_large", "wide_ctype"]
+        if security:
+            invoke(work, "clang", *flags, ROOT / "tests/security/windows.c", "-o", "security.obj")
+            ConsumerProfile(spec).check_objects(invoke, work, ["security.obj"])
+            invoke(work, "lld-link", *common, "/entry:security_entry", "/out:security.exe",
+                   "/map:security.map", "security.obj", "frame.obj", "test-system.lib",
+                   "test-kernel.lib", "@link.rsp")
+            probes.append("security")
+        for stem in probes:
             image = stem + ".exe"
             raw = invoke(work, "llvm-readobj", "--coff-imports", image)
             imported = {}
@@ -108,15 +122,16 @@ def build(output, name, spec):
                 shutil.copyfile(work / path, proof / path)
                 record["sha256"][path] = digest(proof / path)
         (proof / "manifest.json").write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
-    print(name, "eight functional probes linked", flush=True)
+    print(name, "linked", ", ".join(probes), flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--github-security", action="store_true", help="include the GitHub-only Windows suite")
     args = parser.parse_args()
     for name, spec in targets().items():
-        build(args.output.resolve(), name, spec)
+        build(args.output.resolve(), name, spec, args.github_security)
 
 
 if __name__ == "__main__":
