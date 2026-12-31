@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Keep time32 directory searches running across timestamps beyond 2038.
+  Translate missing network names and paths to ENOENT.
+- Accept descending scan ranges and decode multibyte sets for wide output.
+  Honor bare TZ labels and cover calendar, locale and conversion behavior.
+- Declare all owner shutdown functions in h5.h. Add the MinGW 13 import
+  slot for _wstat64i32. Refresh the three kit manifests together.
+
 - Build all three kits on Linux and verify their reference digests in CI.
   Exercise functional and security checks on hosted Windows. Package
   reproducible per-profile ZIPs with checksums after both suites pass.

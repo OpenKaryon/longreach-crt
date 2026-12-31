@@ -1,8 +1,30 @@
 # Candidate verification
 
-## Freestanding C++23 review follow-up
+## Compatibility fixes following 2803907
 
-The current tests/reference.json covers the three LLVM 21.1.8 packages
+Linux LLVM 21.1.8 produced these kits at /project. The MinGW 13 import
+slot for _wstat64i32 is the only new external definition. Its provider
+is pathstat.obj. The original C ABI symbol digests remain in tests/abi.json.
+The optional wcsnlen packages are unchanged.
+
+| Target | Objects | External definitions | libraries.json SHA-256 |
+| --- | ---: | ---: | --- |
+| xp-x86 | 58 | 344 | `125dbb5eb395444bab17da5afcfef3f1be5305809023bff7c1eb9878c477d984` |
+| xp-x64 | 56 | 331 | `dd80cdeb65a5caf986788e37303b559ce314044d7ed3bf2543901b151f065f5a` |
+| win7-x64-mingw13 | 57 | 334 | `162323590a95a417408322e278a90804a921474e44a53aa867a309d0b127894b` |
+
+On Windows 11 all ten functional executables passed per profile. The
+system declined the optional full UTF-8 selection on each. C and C++
+clients compiled with the three host header sets. The MinGW 5 and 13
+_wstat calls linked against their matching kits. Windows 11 x86 native
+_findfirst preserved a 2040 entry with a write time of -1. The time64
+record retained 2208988800. Network error tests used Win32 status codes
+directly without a live share. These are host observations. Target OS
+runs and consumer SDK results below concern earlier revisions.
+
+## Freestanding C++23 review follow-up through 2803907
+
+The previous tests/reference.json covered the three LLVM 21.1.8 packages
 built at /project. The C11 reference for this migration is ef587f5.
 The 60 implementation units compile as C++23. The host supplies stack
 probes and startup as before. No C++ runtime library enters the kits.

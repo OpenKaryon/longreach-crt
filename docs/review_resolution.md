@@ -1,5 +1,19 @@
 # Review dispositions for the compact layer
 
+## Review of 2803907
+
+| Finding | Disposition |
+| --- | --- |
+| time32 directory searches | Test first and subsequent matches across a 2040 timestamp. Return -1 in the affected field only. |
+| Descending ranges | Match both orders, including inverted sets. |
+| Owner cleanup | Include h5.h for all shutdown declarations alongside system headers. Keep the two locale handle types separate. |
+| Wide scan destinations | Decode narrow sets with the explicit code page. Exercise ASCII, CP1251 and UTF-8. |
+| Installed include roots | Exercise missing and ambiguous roots as well as relocation. |
+| Calendar and locale coverage | Check transitions and calendar round trips, time strings, collation keys and conversions. |
+| Bare TZ labels | Match zero bias for three-letter labels such as UTC. |
+| Wide stat | MinGW 5 x64 references the direct symbol. MinGW 13 requires an additional import slot. Check its exact owner. |
+| Missing network paths | Exercise Win32 codes 53, 67 and 161 offline and require ENOENT. |
+
 ## C++23 review of ce716d2
 
 | Finding | Disposition |

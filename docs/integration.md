@@ -104,6 +104,18 @@ detach or shutdown. It uses system allocation and the existing calendar
 TLS record without changing borrowed tm and time-string storage. Conversion
 or allocation failures are explicit errors. Callers must check the result.
 
+## Input sets and calendar settings
+
+The narrow _sscanf_l accepts reversed ranges such as [z-a]. For %l[
+the format set and input are decoded using the explicit character locale.
+The field width limits UTF-16 output units and %n counts input bytes.
+
+A three-letter TZ label with no offset uses zero bias, including UTC and
+GMT. Use an explicit offset for zones such as PST8. The optional daylight
+label selects the recurring post-2007 US transition rule. The host owns
+process-wide environment changes. No historical time-zone database is
+included.
+
 ## Epoch and directory records
 
 The GNU difftime paths accept epoch zero on either side, as observed in

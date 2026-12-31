@@ -42,7 +42,11 @@ tests/abi.json is independent of the output hashes. For each profile it
 pins the original sorted external definitions and system references from
 the C11 manifest at ef587f5. The digest covers UTF-8 names separated by LF
 without a final newline. The host stack probe is a separate field. Do not
-refresh these values for a source-only migration.
+refresh these values for a source-only migration. A required addition
+is listed by exact name and owning object in additional_definitions.
+The verifier requires it in both views before checking the original
+digests on the remaining symbols. MinGW 13 alone requires the extra
+__imp__wstat64i32 slot in pathstat.obj.
 
 The per-member digests also cover the original C11 object assignments.
 For each core kit, sort the output lines of llvm-nm -g -A -j with
@@ -78,8 +82,10 @@ running this full set. Use a fresh output directory for each build.
 
     python3 -B tools/check.py /output
 
-This links eight small EXEs per target using only installed headers and
-archives. The C caller also compares the initial 256 byte classifications,
+This links ten small EXEs per target against installed headers and
+archives. The directory program also links one internal test object for
+Win32 error translation. It checks codes 53, 67 and 161 offline.
+The C caller also compares the initial 256 byte classifications,
 mixed integer and floating-point scan destinations, and bounded numeric
 fields with inline and allocated storage. The checks cover system allocation pairs, locale input, calendar
 and TLS cleanup, binary wide lines, failed seeks, native locale snapshots,
@@ -89,6 +95,14 @@ test stack helper never enter an installed kit. C and C++ compile-only
 probes check all four retained _l collate declarations, _sscanf_l and
 _iswctype_l. wide_ctype.exe checks direct and imported generic classification
 against the existing predicates, including WEOF and high code units.
+
+The standalone owner header is compiled in C and C++. The scan probe
+covers descending ranges and wide destinations in C, CP1251 and UTF-8.
+The calendar and locale program checks UTC with and without an offset,
+the Unix epoch west of UTC, leap day, both 2024 US clock changes,
+local and UTC conversion, time strings, integer parsing, case mapping
+and collation order against transformed keys. It changes TZ only in
+its own process.
 
 The scan probe checks the GNU long double layout and the ten significant
 x87 bytes for 1 + 2^-60. The large-file probe compares sizes, modes and
@@ -107,8 +121,10 @@ On a compatible Windows host run every EXE from /output/positive/TARGET.
 Each must print its success line and return zero. file_modes.exe creates
 lr-file-modes.dat with CREATE_NEW, and binary_large.exe creates
 lr-binary-large.dat with CREATE_NEW and requires sparse-file support.
-Run from a writable empty directory without either name; existing files
-are never replaced. The test reopens the sparse seed without truncation.
+find_time.exe creates lr-ts-a.dat through lr-ts-c.dat and requires a
+filesystem that preserves timestamps through 2040. Run in a new empty
+directory on a volume where the system tmpfile can create its temporary
+file. The large-file test reopens the sparse seed without truncation.
 Record any SKIP lines from native_locale.exe separately. Native Japanese
 LC_CTYPE and LC_MONETARY support can differ, as can acceptance of UTF-8
 by LC_ALL and LC_CTYPE. Unsupported categories do not count as coverage.
