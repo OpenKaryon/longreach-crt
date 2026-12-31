@@ -2,6 +2,12 @@
 /* Compile only against the installed header in both C and C++ modes. */
 #include <longreach/locale.h>
 
+// The wide constructor is direct even for the indirect predicate surface.
+lr_locale_t wide_constructor(void)
+{
+    return _wcreate_locale(LR_LC_ALL, L"C");
+}
+
 int locale_header_probe(lr_locale_t locale)
 {
     char bytes[8];

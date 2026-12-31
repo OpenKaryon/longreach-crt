@@ -12,6 +12,16 @@
 #include <longreach/gnu_lconv.h>
 #include <longreach/h5.h>
 
+#ifdef LR_SDK_ROUTES
+// Keep SDK-owned spellings out of the standalone /nodefaultlib link.
+#ifdef LR_P3_LCONV
+int sdk_status(const char *path, struct stat *out)
+{
+    return stat(path, out);
+}
+#endif
+#else
+
 wint_t (__cdecl *read_one)(FILE *) = &getwc;
 wint_t (__cdecl *write_one)(wchar_t, FILE *) = &putwc;
 
@@ -47,3 +57,37 @@ int search_calls(const char *path, const wchar_t *wide, struct _finddata_t *a,
     status += _wfindnexti64(h, d);
     return status + _findclose(h);
 }
+
+int file_calls(FILE *file, int fd, const char *path, struct stat *out, fpos_t *cookie)
+{
+    int result = fstat(fd, out);
+#ifndef LR_P3_LCONV
+    result += stat(path, out);
+#else
+    (void)path;
+#endif
+    result += fseek(file, 0, SEEK_SET) + (int)ftell(file);
+    result += fseeko64(file, 0, SEEK_CUR) + (int)ftello64(file);
+    result += _fseeki64(file, 0, SEEK_END) + (int)_ftelli64(file);
+    result += fgetpos(file, cookie);
+    return result + fsetpos(file, cookie);
+}
+
+int locale_calls(const char *name)
+{
+    _locale_t created = _create_locale(LC_ALL, name);
+    _locale_t current = _get_current_locale();
+    _free_locale(created);
+    _free_locale(current);
+    return _configthreadlocale(0);
+}
+#endif
+
+// MinGW 13 calls the kit's *64 functions. MinGW 5 calls system msvcrt.
+#if defined(LR_P3_LCONV) != defined(LR_SDK_ROUTES)
+double calendar_calls(time_t *time, struct tm *out)
+{
+    return mktime(out) + (gmtime(time) != NULL) + (localtime(time) != NULL) +
+           difftime(*time, 0);
+}
+#endif

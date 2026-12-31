@@ -51,6 +51,9 @@ def build(output, name, spec, security=False):
                 invoke(work, "clang", *options, ROOT / "tests/locale_header.c", "-o", obj)
                 ConsumerProfile(spec).check_objects(invoke, work, [obj])
                 expected = {("__imp_" if indirect else "") + prefix + name for name in calls}
+                expected.add(prefix + "_wcreate_locale")
+                if prefix + "_wcreate_locale" not in metadata["definitions"]:
+                    raise ValueError("missing direct wide locale constructor")
                 actual = symbols(work, "--undefined-only", [obj])
                 if actual != expected:
                     raise ValueError(("installed locale header calls", language, indirect, sorted(actual ^ expected)))

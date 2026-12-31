@@ -4,6 +4,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -11,6 +12,30 @@ import tempfile
 from abi import ConsumerProfile
 from compiler import ROOT, invoke, symbols
 from config import targets
+
+
+def check_sdk(work, driver, command, profile, prefix):
+    """Check names supplied by the actual SDK in a separate driver link."""
+    subprocess.run([*command, "-DLR_SDK_ROUTES", "-o", "external.obj"], cwd=work, check=True)
+    profile.check_objects(invoke, work, ["external.obj"])
+    p3 = profile.lconv_size == 152
+    names = {"stat64"} if p3 else {"gmtime", "mktime", "localtime", "difftime"}
+    actual = symbols(work, "--undefined-only", ["external.obj"])
+    if actual != {prefix + n for n in names}:
+        raise ValueError(("SDK references", sorted(actual)))
+    (work / "main.c").write_text("int main(void) { return 0; }\n")
+    subprocess.run([driver, "external.obj", "main.c", "-Wl,--no-gc-sections,-Map,sdk.map",
+                    "-o", "sdk.exe"], cwd=work, check=True)
+    if p3:
+        rows = (work / "sdk.map").read_text()
+        if not re.search(r"lib64_libmsvcrt_common_a-stat64\.o:\(\.text\)\s+\S+\s+\S+\s+\S+\s+stat64\b", rows):
+            raise ValueError("missing MinGW stat64 wrapper")
+    else:
+        raw = invoke(work, "llvm-readobj", "--coff-imports", "sdk.exe")
+        native = [block for block in raw.split("Import {") if "Name: msvcrt.dll" in block]
+        if len(native) != 1 or not names <= set(re.findall(r"Symbol: (\w+)", native[0])):
+            raise ValueError("missing native calendar providers")
+    return names
 
 
 def check(output, target, driver):
@@ -44,15 +69,24 @@ def check(output, target, driver):
                 expected.add(stem + op + "64i32")
                 search_imports.add(stem + op + "64")
     expected.update("__imp_" + prefix + n for n in search_imports)
+    expected.update(prefix + n for n in ("fseek", "ftell", "fseeko64", "ftello64",
+                                        "fgetpos", "fsetpos", "_configthreadlocale"))
+    p3 = profile.lconv_size == 152
+    expected.update(("__imp_" if p3 else "") + prefix + n for n in
+                    ("_fseeki64", "_ftelli64", "_create_locale", "_free_locale", "_get_current_locale"))
+    if p3:
+        expected.update(("_fstat64", "_gmtime64", "_localtime64", "_mktime64", "_difftime64"))
+    else:
+        suffix = "i64" if spec["bits"] == 32 else "64"
+        expected.update("__imp_" + prefix + n + suffix for n in ("_stat", "_fstat"))
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "kit"
         shutil.copytree(kit, work)
         invoke(work, "clang", "--target=" + profile.target, "-c", ROOT / "src/frame.S",
                "-o", "frame.obj")
         for lang in ("c", "c++"):
-            subprocess.run([driver, "-x", lang, *flags, "-Iinclude", "-c",
-                            ROOT / "tests/mingw_client.c", "-o", "consumer.obj"],
-                           cwd=work, check=True)
+            command = [driver, "-x", lang, *flags, "-Iinclude", "-c", ROOT / "tests/mingw_client.c"]
+            subprocess.run([*command, "-o", "consumer.obj"], cwd=work, check=True)
             profile.check_objects(invoke, work, ["consumer.obj"])
             actual = symbols(work, "--undefined-only", ["consumer.obj"])
             if actual != expected:
@@ -65,6 +99,9 @@ def check(output, target, driver):
                 if len(owners) != 1 or not owners[0].startswith("longreach-"):
                     raise ValueError((target, lang, "unexpected provider", name, owners))
                 print(target, lang, name, owners[0])
+            external = check_sdk(work, driver, command, profile, prefix)
+            for name in sorted(external):
+                print(target, lang, prefix + name, "MinGW" if p3 else "msvcrt.dll")
 
 
 if __name__ == "__main__":
