@@ -3,18 +3,24 @@
   "targets": {
     "win7-x64-mingw13": {
       "definitions": "82c84e20a5c5dd9852b3594b1f50dc91eac65dd94980f283d02f52f78415034e",
-      "system_references": "c7cc0f0e7307221db7c3c2f4c5b01ad2436b927e0fd6d83dfbc7060b2c4e27d7",
-      "external_frame": "___chkstk_ms"
+      "external_frame": "___chkstk_ms",
+      "member_defined": "24ccd2e50e1318bf544edac617642565c1a0cf58cb468a315ece4e1c11eb094d",
+      "member_undefined": "474f62629956f3a31b290778f8cd426e661b835c3c7b05e3130f6e3c53e035c7",
+      "system_references": "c7cc0f0e7307221db7c3c2f4c5b01ad2436b927e0fd6d83dfbc7060b2c4e27d7"
     },
     "xp-x64": {
       "definitions": "9c89b18efeebbea7662e7878ec92a6f0f0e635c9251d6cd4686c9d0830584c1a",
-      "system_references": "f244539ff330fc3d93441397ab937d8403c13b5d53bb7a93ff1adf44cf393f6b",
-      "external_frame": "___chkstk_ms"
+      "external_frame": "___chkstk_ms",
+      "member_defined": "2b600ea7dd1f4ceac34607ddce741d960974fdb01e498c21106d175f183b1349",
+      "member_undefined": "5351f42400ddb6468a2a69ece7ffbe83be16a39c8f3a14fa18f989d26bef7040",
+      "system_references": "f244539ff330fc3d93441397ab937d8403c13b5d53bb7a93ff1adf44cf393f6b"
     },
     "xp-x86": {
       "definitions": "649114aac8976210c512ee66df3e09cb5fc901d820d2f974815d433bb408e62c",
-      "system_references": "a062a97300a4d51ec70e198d8ffb878bc7173beefea4ede687f7e320735443a6",
-      "external_frame": "__alloca"
+      "external_frame": "__alloca",
+      "member_defined": "5fe5510e67316bfc03643a04bc691d67dc2a673d1b7a2668e7552411eeefe241",
+      "member_undefined": "8c96d5a1891e0c141792e1f28441c00b3ee0d7b62e352031c08b154193266137",
+      "system_references": "a062a97300a4d51ec70e198d8ffb878bc7173beefea4ede687f7e320735443a6"
     }
   }
 }

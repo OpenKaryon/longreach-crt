@@ -74,6 +74,10 @@ def surface(work, spec, members):
     # Include internal functions as well as direct and imported definitions.
     lines = invoke(work, "llvm-nm", "-j", "--defined-only", *members).splitlines()
     names = {re.sub(r"@\d+$", "", n.replace("__imp_", "")) for n in lines}
+    # Keep the COFF check and also inspect unqualified C++ function names.
+    # Restrict matches to callables, not template arguments such as &free.
+    readable = invoke(work, "llvm-nm", "--demangle", "-j", "--defined-only", *members)
+    names.update(re.findall(r"\b([A-Za-z_]\w*)\s*(?=[(<])", readable))
     rejected = sorted(n for n in names if BANNED.search(n))
     if rejected:
         raise ValueError(("forbidden static definitions", rejected))
@@ -96,7 +100,7 @@ def surface(work, spec, members):
     return sorted(defined), sorted(outside - {frame}), frame if frame in outside else None
 
 
-def check_abi(name, defined, references, frame):
+def check_abi(name, defined, references, frame, work, members):
     """Pin C names independently of implementation and archive hashes.
 
     Hash the sorted, LF-separated llvm-nm names without a final newline.
@@ -107,6 +111,13 @@ def check_abi(name, defined, references, frame):
         actual = hashlib.sha256("\n".join(names).encode("utf-8")).hexdigest()
         if contract[key] != actual:
             raise ValueError((name, key, "ABI drift", actual))
+    # Preserve the C baseline's per-object providers and consumers too.
+    # A kit-wide set cannot detect a symbol moving between archive members.
+    for kind in ("defined", "undefined"):
+        rows = invoke(work, "llvm-nm", "-g", "-A", "-j", "--" + kind + "-only", *sorted(members))
+        actual = hashlib.sha256("\n".join(sorted(rows.splitlines())).encode()).hexdigest()
+        if contract["member_" + kind] != actual:
+            raise ValueError((name, "object symbol drift", kind, actual))
     if contract["external_frame"] != frame:
         raise ValueError((name, "host stack probe changed", frame))
 
@@ -188,7 +199,7 @@ def package(root, name, spec):
         work = Path(tmp)
         archives, members = compile_static(work, profile, implementation_flags(flags))
         defined, refs, frame = surface(work, spec, members)
-        check_abi(name, defined, refs, frame)
+        check_abi(name, defined, refs, frame, work, members)
         imports = system(work, spec, refs)
         files = {path: work / Path(path).name for path in h5_kit.ORDER}
         if set(files.values()) != {work / lib for lib in list(archives) + list(imports)}:
