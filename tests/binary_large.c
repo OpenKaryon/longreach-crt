@@ -71,10 +71,51 @@ static int find_records(void)
     return 0;
 }
 
+OS int __cdecl _fileno(void *);
+#define DECLARE_STATUS(bits) \
+    int __cdecl _stat##bits(const char *, struct lr_stat##bits *); \
+    int __cdecl _wstat##bits(const lr_wchar_t *, struct lr_stat##bits *); \
+    int __cdecl _fstat##bits(int, struct lr_stat##bits *)
+DECLARE_STATUS(32);
+DECLARE_STATUS(32i64);
+DECLARE_STATUS(64i32);
+DECLARE_STATUS(64);
+
+static int check_status(void *file, long long bytes)
+{
+    int fd = _fileno(file);
+    struct lr_stat64 ref;
+    if (fd < 0 || _fstat64(fd, &ref) || ref.st_size != bytes ||
+        ref.st_mtime <= 0 || ref.st_ctime <= 0)
+        return 50;
+    /* Descriptor and path drive numbers may differ. Compare common fields. */
+#define MATCH(r) ((r).st_size == bytes && (r).st_mode == ref.st_mode && \
+                  (r).st_atime == ref.st_atime && (r).st_mtime == ref.st_mtime && \
+                  (r).st_ctime == ref.st_ctime)
+#define CHECK_STATUS(bits, code) do { \
+    struct lr_stat##bits record; \
+    if (_stat##bits("lr-binary-large.dat", &record) || !MATCH(record)) return code; \
+    if (_wstat##bits(name, &record) || !MATCH(record)) return code + 1; \
+    if (_fstat##bits(fd, &record) || !MATCH(record)) return code + 2; \
+} while (0)
+    CHECK_STATUS(64, 51);
+    CHECK_STATUS(32i64, 54);
+    if (bytes <= 2147483647LL) {
+        CHECK_STATUS(32, 57);
+        CHECK_STATUS(64i32, 60);
+    }
+#undef CHECK_STATUS
+#undef MATCH
+    return 0;
+}
+
 static int exercise(void *file)
 {
     const long long offsets[] = {2147483659LL, 4294967333LL, 5368709124LL};
     if (lr_stream_use_binary_position(file)) return 1;
+    if (fputc('S', file) != 'S' || fflush(file)) return 8;
+    int small = check_status(file, 1);
+    if (small) return small;
     for (unsigned i = 0; i < sizeof(offsets) / sizeof(*offsets); ++i) {
         if (_fseeki64(file, offsets[i], 0)) return 2;
         long long cookie;
@@ -89,7 +130,7 @@ static int exercise(void *file)
             fgetc(file) != 'Q' || fflush(file) || _ftelli64(file) != offsets[i] + 1) return 6;
         if (_fseeki64(file, -1, 1) || fgetc(file) != 'A' + (int)i) return 7;
     }
-    return 0;
+    return check_status(file, 5368709125LL);
 }
 
 __declspec(noreturn) void __cdecl binary_large_entry(void)
@@ -99,7 +140,8 @@ __declspec(noreturn) void __cdecl binary_large_entry(void)
     unsigned long used;
     int sparse = DeviceIoControl(seed, 0x900c4, 0, 0, 0, 0, &used, 0);
     if (!CloseHandle(seed) || !sparse) { DeleteFileW(name); exit(21); }
-    void *file = native_open("lr-binary-large.dat", "w+b");
+    /* Reopen the empty sparse seed without retruncating it. */
+    void *file = native_open("lr-binary-large.dat", "r+b");
     int status = file ? exercise(file) : 22;
     if (file) {
         lr_stream_forget(file);
