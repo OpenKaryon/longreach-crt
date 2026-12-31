@@ -102,31 +102,33 @@ static int build_view(lr_lconv *&published)
         if (__builtin_add_overflow(total, bytes, &total))
             return 34;
     }
-    Owner<lr_lconv, free> pending(static_cast<lr_lconv*>(malloc(total)));
-    auto *result = pending.get();
-    if (!result)
+    // Keep offsets relative to the whole allocation. The header alone
+    // does not span the narrow and aligned wide strings that follow it.
+    Owner<unsigned char, free> pending(static_cast<unsigned char *>(malloc(total)));
+    auto *storage = pending.get();
+    if (!storage)
         return 12;
+    auto *result = reinterpret_cast<lr_lconv *>(storage);
     __builtin_memcpy(result, native, sizeof(*native));
     char **dest[10] = {&result->decimal_point, &result->thousands_sep, &result->grouping,
         &result->int_curr_symbol, &result->currency_symbol, &result->mon_decimal_point,
         &result->mon_thousands_sep, &result->mon_grouping, &result->positive_sign, &result->negative_sign};
-    char *next = (char *)(result + 1);
+    lr_size_t offset = sizeof(*result);
     for (unsigned i = 0; i < 10; ++i) {
-        *dest[i] = next;
-        __builtin_memcpy(next, fields[i], lengths[i]);
-        next += lengths[i];
+        *dest[i] = static_cast<char *>(__builtin_memcpy(storage + offset, fields[i], lengths[i]));
+        offset += lengths[i];
     }
-    if ((__UINTPTR_TYPE__)next & 1)
-        ++next;
+    static_assert(alignof(lr_wchar_t) == 2);
+    offset += offset & 1;
     lr_wchar_t **wide[8] = {&result->_W_decimal_point, &result->_W_thousands_sep,
         &result->_W_int_curr_symbol, &result->_W_currency_symbol, &result->_W_mon_decimal_point,
         &result->_W_mon_thousands_sep, &result->_W_positive_sign, &result->_W_negative_sign};
     for (unsigned i = 0; i < 8; ++i) {
-        *wide[i] = (lr_wchar_t *)next;
+        *wide[i] = reinterpret_cast<lr_wchar_t *>(storage + offset);
         if (MultiByteToWideChar(i < 2 ? numeric : monetary, 8, *dest[index[i]], -1,
                               *wide[i], widths[i]) != widths[i])
             return 42;
-        next += (lr_size_t)widths[i] * sizeof(lr_wchar_t);
+        offset += (lr_size_t)widths[i] * sizeof(lr_wchar_t);
     }
     void **slot = lr_native_locale_storage();
     if (!slot)

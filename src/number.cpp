@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "number_private.h"
 
+static_assert(sizeof(void *) * 8 == EXPECT_BITS);
+static_assert(sizeof(long double) == EXPECT_LDBL);
+
 float lr_number_single(const void *src, int wide, lr_size_t *used, lr_locale_t locale)
 {
     unsigned work[2 * LR_SHORT_WORDS];

@@ -43,10 +43,13 @@ static int implicit_conversion(void)
         wcrtomb_s(&n, bytes, sizeof(bytes), 0x0410, &state) ||
         n != 1 || (unsigned char)bytes[0] != 0xc0)
         return 40;
-    if (native_setlocale(LR_LC_CTYPE, "Japanese_Japan.932") &&
-        (wcrtomb_s(&n, bytes, sizeof(bytes), 0x65e5, &state) ||
-         n != 2 || (unsigned char)bytes[0] != 0x93 || (unsigned char)bytes[1] != 0xfa))
-        return 41;
+    if (native_setlocale(LR_LC_CTYPE, "Japanese_Japan.932")) {
+        if (wcrtomb_s(&n, bytes, sizeof(bytes), 0x65e5, &state) ||
+            n != 2 || (unsigned char)bytes[0] != 0x93 || (unsigned char)bytes[1] != 0xfa)
+            return 41;
+    } else {
+        puts("SKIP native Japanese LC_CTYPE unavailable");
+    }
     if (!native_setlocale(LR_LC_CTYPE, "C") ||
         wcrtomb_s(&n, bytes, sizeof(bytes), 'A', &state) || n != 1 || bytes[0] != 'A')
         return 42;
@@ -116,7 +119,7 @@ static int view(const char *numeric, unsigned numeric_cp,
     for (unsigned i = 0; i < 8; ++i) {
         lr_wchar_t expected[64];
         int n = MultiByteToWideChar(i < 2 ? numeric_cp : monetary_cp, 8, b[index[i]], -1, expected, 64);
-        if (!n || !w[i])
+        if (!n || !w[i] || (__UINTPTR_TYPE__)w[i] % _Alignof(lr_wchar_t))
             return 15;
         for (int j = 0; j < n; ++j)
             if (expected[j] != w[i][j])
@@ -150,7 +153,7 @@ static int view(const char *numeric, unsigned numeric_cp,
     return 0;
 }
 
-static int native_names(void)
+static int native_names(int japanese_money)
 {
     if (!native_setlocale(LR_LC_ALL, "German_Germany.1252"))
         return 30;
@@ -159,13 +162,20 @@ static int native_names(void)
     if (*_errno() != 22)
         return 32;
     if (view("German_Germany.1252", 1252, "German_Germany.1252", 1252) ||
-        view("German_Germany.1252", 1252, "Japanese_Japan.932", 932))
+        (japanese_money && view("German_Germany.1252", 1252, "Japanese_Japan.932", 932)))
         return 33;
+    /* Start from a supported category if the OS leaves LC_CTYPE untouched. */
+    if (!native_setlocale(LR_LC_ALL, "C"))
+        return 36;
     const char *utf8 = native_setlocale(LR_LC_ALL, "Russian_Russia.65001");
     if (!utf8) {
-        puts("Native UTF-8 locale unsupported by this host CRT");
+        puts("SKIP native UTF-8 locale unavailable");
         return 0;
     }
+    /* XP may accept only part of LC_ALL and report a composite name.
+       Still exercise the numeric snapshot and the monetary view. */
+    if (!native_setlocale(LR_LC_CTYPE, "Russian_Russia.65001"))
+        puts("SKIP native UTF-8 LC_CTYPE unavailable");
     lr_locale_t locale = _get_current_locale();
     if (!locale)
         return 34;
@@ -186,8 +196,17 @@ __declspec(noreturn) void __cdecl native_locale_entry(void)
     if (!converted)
         converted = view("Russian_Russia.1251", 1251, "Russian_Russia.1251", 1251);
     if (!converted)
+        converted = view("English_United States.1252", 1252, "Russian_Russia.1251", 1251);
+    if (!converted)
+        converted = view("Russian_Russia.1251", 1251, "German_Germany.1252", 1252);
+    /* Check support through the system import, separately from LC_CTYPE.
+       Once accepted, both mixed views must succeed including re-selection. */
+    int japanese_money = native_setlocale(LR_LC_MONETARY, "Japanese_Japan.932") != 0;
+    if (!japanese_money)
+        puts("SKIP native Japanese LC_MONETARY unavailable");
+    else if (!converted)
         converted = view("English_United States.1252", 1252, "Japanese_Japan.932", 932);
-    int names = native_names();
+    int names = native_names(japanese_money);
     if (current) puts("Longreach CRT native snapshot failed");
     if (converted) puts("Longreach CRT native lconv view failed");
     if (names) puts("Longreach CRT native locale name boundary failed");

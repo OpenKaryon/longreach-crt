@@ -29,6 +29,10 @@ OS void __cdecl _unlock_file(void *);
    widths independently of the compiler used for the implementation. */
 const unsigned short *__cdecl lr_ctype_table(void);
 
+_Static_assert(sizeof(void *) * 8 == EXPECT_BITS, "client pointer width");
+_Static_assert(sizeof(long double) == EXPECT_LDBL && __LDBL_MANT_DIG__ == 64,
+               "GNU extended precision");
+
 static int conversions(lr_locale_t locale)
 {
     const unsigned short *table = lr_ctype_table();
@@ -53,6 +57,16 @@ static int conversions(lr_locale_t locale)
     if (_sscanf_l("1.5 2.25 3.125", "%f %lf %Lf", locale, &single, &normal, &extended) != 3 ||
         single != 1.5f || normal != 2.25 || extended != 3.125L)
         return 14;
+
+    /* One plus 2^-60 survives x87, but not a binary64 intermediate.
+       Inspect only the payload, never the ABI-specific trailing padding. */
+    static const unsigned char expected[10] = {8, 0, 0, 0, 0, 0, 0, 0x80, 0xff, 0x3f};
+    if (_sscanf_l("0x1.000000000000001p+0", "%Lf", locale, &extended) != 1 ||
+        extended != 0x1.000000000000001p+0L)
+        return 16;
+    for (unsigned i = 0; i < sizeof(expected); ++i)
+        if (((const unsigned char *)&extended)[i] != expected[i])
+            return 17;
 
     /* Width-limited numeric fields use both inline and allocated storage. */
     char digits[105];
