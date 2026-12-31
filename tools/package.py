@@ -115,7 +115,10 @@ def check_abi(name, defined, references, frame, work, members):
     original = list(defined)
     for symbol in added:
         original.remove(symbol)
-    for key, names in (("definitions", original), ("system_references", references)):
+    system = list(references)
+    for symbol in contract.get("additional_system_references", []):
+        system.remove(symbol)
+    for key, names in (("definitions", original), ("system_references", system)):
         actual = hashlib.sha256("\n".join(names).encode("utf-8")).hexdigest()
         if contract[key] != actual:
             raise ValueError((name, key, "ABI drift", actual))

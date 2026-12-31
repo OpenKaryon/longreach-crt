@@ -217,7 +217,14 @@ int lr_vscan(const void *src, const void *pattern, int wide, lr_locale_t locale,
                 else
                     out = __builtin_va_arg(args, char *);
             }
-            lr_size_t n = characters(text, p, fmt, set, limit, code, width, to_wide, out, locale);
+            bool encoding_error = false;
+            lr_size_t n = characters(text, p, fmt, set, limit, code, width, to_wide,
+                                     out, locale, encoding_error);
+            if (encoding_error) {
+                *_errno() = 42; // EILSEQ, as in _mbtowc_l.
+                exhausted = 1;
+                break;
+            }
             if (!n)
                 break;
             p += n;

@@ -1,4 +1,5 @@
 {
+  "AreFileApisANSI": 0,
   "CloseHandle": 4,
   "QueryPerformanceCounter": 4,
   "QueryPerformanceFrequency": 4,

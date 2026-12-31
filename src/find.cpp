@@ -21,6 +21,7 @@ extern "C" __declspec(dllimport) void *__stdcall FindFirstFileW(const lr_wchar_t
 extern "C" __declspec(dllimport) int __stdcall FindNextFileW(void *, struct search_data *);
 extern "C" __declspec(dllimport) int __stdcall FindClose(void *);
 extern "C" __declspec(dllimport) unsigned __stdcall GetACP(void);
+extern "C" __declspec(dllimport) int __stdcall AreFileApisANSI(void);
 extern "C" __declspec(dllimport) int __stdcall WideCharToMultiByte(
     unsigned, unsigned long, const lr_wchar_t *, int, char *, int, const char *, int *);
 
@@ -90,11 +91,13 @@ static lr_search search(lr_search previous, const void *pattern, struct match *m
     struct search_data data;
     data.names.wide.name[0] = 0;
     void *handle = (void *)previous;
+    // The A APIs accept OEM patterns after SetFileApisToOEM. Keep the
+    // same input encoding as stat and utime, including the C default.
+    unsigned acp = wide ? 0 : GetACP();
     unsigned cp = wide ? 0 : lr_path_codepage();
-    /* Ask Windows for the native narrow spelling. Never synthesize a
-       replacement name or discard an entry that the OS can enumerate.
-       Keep the exact wide API and explicit non-ACP conversion separate. */
-    bool ansi = !wide && (!cp || cp == GetACP());
+    if (!cp)
+        cp = acp;
+    bool ansi = !wide && cp == acp && AreFileApisANSI();
     if (ansi) {
         data.names.ansi.name[0] = 0;
         if (pattern) {

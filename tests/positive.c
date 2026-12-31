@@ -7,6 +7,7 @@
 #define OS __declspec(dllimport)
 OS __declspec(noreturn) void __cdecl exit(int);
 OS int __cdecl puts(const char *);
+OS int *__cdecl _errno(void);
 OS void *__cdecl malloc(lr_size_t);
 OS void __cdecl free(void *);
 OS void *__cdecl _aligned_malloc(lr_size_t, lr_size_t);
@@ -95,6 +96,28 @@ static int wide_scan(const lr_wchar_t *format, lr_locale_t locale, ...)
     return assigned;
 }
 
+static int scan_encoding(lr_locale_t utf)
+{
+    const char *bad[] = {"\xc0!", "A\xc0!", "A\xe2\x82"};
+    lr_wchar_t out[4] = {0};
+    int used = -1;
+    for (unsigned i = 0; i < sizeof(bad) / sizeof(*bad); ++i) {
+        *_errno() = 0;
+        if (_sscanf_l(bad[i], "%2ls%n", utf, out, &used) != -1 ||
+            *_errno() != 42 || used != -1) return 43;
+    }
+    int first = 0;
+    *_errno() = 0;
+    if (_sscanf_l("7 A\xc0!", "%d %2ls%n", utf, &first, out, &used) != 1 ||
+        *_errno() != 42 || first != 7 || used != -1) return 44;
+    *_errno() = 0;
+    if (_sscanf_l("A B", "%2ls%n", utf, out, &used) != 1 || used != 1 ||
+        out[0] != 'A' || out[1] || *_errno()) return 45;
+    if (_sscanf_l("A\xf0\x9f\x98\x80", "%2ls%n", utf, out, &used) != 1 ||
+        used != 1 || out[0] != 'A' || out[1] || *_errno()) return 46;
+    return 0;
+}
+
 static int scalar_sets(lr_locale_t utf)
 {
     lr_wchar_t out[3] = {0};
@@ -111,9 +134,14 @@ static int scalar_sets(lr_locale_t utf)
     lr_locale_t jp = _create_locale(LR_LC_ALL, "ja-JP.932");
     if (!jp) return 41;
     int count = _sscanf_l("\x81\x5d!", "%1l[\x81\x5d]%n", jp, out, &used);
+    int bytes_used = -1;
+    // The native narrow set is byte-oriented. Its first ']' closes
+    // the set and the following literal ']' consumes the trail byte.
+    int narrow = _sscanf_l("\x81\x5d!", "%2[\x81\x5d]%n", jp, bytes, &bytes_used);
     _free_locale(jp);
     if (count != 1 || used != 2 || out[0] != 0x2010 || out[1]) return 42;
-    return 0;
+    if (narrow != 1 || bytes_used != 2 || (unsigned char)bytes[0] != 0x81 || bytes[1]) return 47;
+    return scan_encoding(utf);
 }
 
 static int sets(lr_locale_t basic)

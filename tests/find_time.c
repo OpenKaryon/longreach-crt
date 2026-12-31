@@ -9,6 +9,9 @@ OS __declspec(noreturn) void __cdecl exit(int);
 OS int __cdecl puts(const char *);
 OS int *__cdecl _errno(void);
 OS unsigned __stdcall GetACP(void);
+OS void __stdcall SetFileApisToOEM(void);
+OS void __stdcall SetFileApisToANSI(void);
+OS int __stdcall MultiByteToWideChar(unsigned, unsigned long, const char *, int, lr_wchar_t *, int);
 OS int __stdcall WideCharToMultiByte(unsigned, unsigned long, const lr_wchar_t *, int,
                                       char *, int, const char *, int *);
 OS void *__stdcall CreateFileW(const lr_wchar_t *, unsigned long, unsigned long, void *,
@@ -81,6 +84,40 @@ static int legacy(void)
 #endif
 
 static const lr_wchar_t *const paths[] = {L"lr-cp-a.dat", L"lr-cp-b\u65e5.dat", L"lr-cp-c.dat"};
+
+// This single-threaded test owns the process-wide file API mode.
+// Pick an exact ACP name whose first non-ASCII byte would be read
+// differently by the OEM APIs on the supported guest installations.
+static int oem_mode(void)
+{
+    static lr_wchar_t path[] = L"lr-mode-x.dat";
+    char pattern[40];
+    unsigned cp = GetACP();
+    if (!lr_set_ctype("C")) return 190;
+    if (cp == 1251 || cp == 1252) {
+        if (!MultiByteToWideChar(cp, 8, "\x80", 1, &path[8], 1)) return 191;
+    } else {
+        path[8] = 0x00e9;
+        char bytes[8];
+        lr_wchar_t roundtrip;
+        int n = WideCharToMultiByte(cp, 0, path + 8, 1, bytes, 8, 0, 0);
+        if (!n || !MultiByteToWideChar(cp, 8, bytes, n, &roundtrip, 1) || roundtrip != path[8])
+            path[8] = 'x';
+    }
+    int length = WideCharToMultiByte(cp, 0, path, -1, pattern, sizeof(pattern), 0, 0);
+    if (!length) return 192;
+    void *file = CreateFileW(path, 0x40000000UL, 0, 0, 1, 0x80, 0);
+    if (file == (void *)-1 || !CloseHandle(file)) return 193;
+    SetFileApisToOEM();
+    struct lr_finddata64 entry;
+    search_handle h = _findfirst64(pattern, &entry);
+    int status = h == -1 || _findclose(h) ? 194 : 0;
+    for (int i = 0; !status && i < length; ++i)
+        if (pattern[i] != entry.name[i]) status = 195;
+    SetFileApisToANSI();
+    if (!DeleteFileW(path)) return 196;
+    return status;
+}
 
 static int non_acp(void)
 {
@@ -161,6 +198,7 @@ __declspec(noreturn) void __cdecl find_time_entry(void)
         ++created;
         if (!CloseHandle(file)) status = 84;
     }
+    if (!status) status = oem_mode();
     if (!status) status = non_acp();
     while (created)
         if (!DeleteFileW(paths[--created]) && !status) status = 85;

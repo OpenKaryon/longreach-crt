@@ -31,22 +31,28 @@ int lr_seek_binary_locked(lr_stream *s, void *file, long long offset, int origin
         *_errno() = 22;
         return -1;
     }
-    if (origin == 1) {
-        long long previous = tell_locked(s, file);
-        if (previous < 0)
-            return -1;
-        if (__builtin_add_overflow(previous, offset, &offset)) {
-            *_errno() = 34;
-            return -1;
-        }
-        origin = 0;
-    }
     if (!origin && offset < 0) {
         *_errno() = 22;
         return -1;
     }
+    // A failed rewind or rollback may have invalidated the counter.
+    // Ask FILE for its logical position before discarding buffered input.
+    // If even that is unavailable, leave the native cursor untouched.
+    long long previous = tell_locked(s, file);
+    if (previous < 0)
+        return -1;
+    if (origin == 1) {
+        if (__builtin_add_overflow(previous, offset, &offset)) {
+            *_errno() = 34;
+            return -1;
+        }
+        if (offset < 0) {
+            *_errno() = 22;
+            return -1;
+        }
+        origin = 0;
+    }
     int fd = _fileno(file);
-    long long previous = s->position;
     /* Synchronize the native buffer at an absolute, representable
        position. A relative native fseek may discard high offset bits. */
     if (fd < 0 || lr_os_fseek(file, 0, 0))
@@ -58,7 +64,7 @@ int lr_seek_binary_locked(lr_stream *s, void *file, long long offset, int origin
         /* The native buffer has already been reset. Recover the known
            logical byte position before returning the original error. */
         int error = *_errno();
-        s->position = previous >= 0 ? _lseeki64(fd, previous, 0) : -1;
+        s->position = _lseeki64(fd, previous, 0);
         *_errno() = error;
         return -1;
     }

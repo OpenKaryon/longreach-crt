@@ -62,7 +62,7 @@ def build(output, name, spec, security=False):
                "-nostdinc", "-c", ROOT / "src/frame.S", "-o", "frame.obj")
         kernel_sizes = {"CreatePipe": 16, "WriteFile": 20, "CreateFileW": 28,
                         "CloseHandle": 4, "DeleteFileW": 4, "DeviceIoControl": 32,
-                        "SetEnvironmentVariableW": 8}
+                        "SetEnvironmentVariableW": 8, "SetFileApisToOEM": 0, "SetFileApisToANSI": 0}
         if security:
             kernel_sizes.update(CreateThread=24, CreateEventW=16, SetEvent=4, GetExitCodeThread=8)
         kernel = ["LIBRARY kernel32.dll", "EXPORTS"]
@@ -108,7 +108,8 @@ def build(output, name, spec, security=False):
                    for item in metadata["imports"].values()}
         allowed["msvcrt.dll"].update({"exit", "puts", "tmpfile", "fclose", "fseek", "ftell", "fgetws", "fputws",
                                      "setlocale", "localeconv", "_snprintf", "fopen", "_open_osfhandle", "_fdopen"})
-        allowed["kernel32.dll"].update(kernel_sizes)
+        file_mode_controls = {"SetFileApisToOEM", "SetFileApisToANSI"}
+        allowed["kernel32.dll"].update(set(kernel_sizes) - file_mode_controls)
         record = dict(target=spec["gnu"], subsystem=spec["subsystem"], sha256={}, imports={})
         probes = ["positive", "wcsnlen", "stdio_lines", "seek_failure", "native_locale",
                   "file_modes", "binary_large", "wide_ctype", "find_time", "calendar_locale"]
@@ -127,6 +128,12 @@ def build(output, name, spec, security=False):
                 dll = re.search(r"^  Name: (\S+)", group, re.M).group(1).lower()
                 entries = sorted(re.findall(r"^  Symbol: (\S+) \(", group, re.M))
                 permitted = allowed.get(dll, set())
+                if stem == "find_time" and dll == "kernel32.dll":
+                    permitted = permitted | file_mode_controls
+                    if not file_mode_controls | {"AreFileApisANSI"} <= set(entries):
+                        raise ValueError("missing file API mode controls")
+                if stem == "wide_ctype" and dll == "msvcrt.dll" and "iswctype" not in entries:
+                    raise ValueError("missing native wide classification control")
                 if stem == "find_time" and dll == "msvcrt.dll":
                     permitted = permitted | {"_findfirst64"}
                     if "_findfirst64" not in entries:

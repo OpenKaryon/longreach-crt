@@ -2,6 +2,8 @@
 #include <longreach/calendar.h>
 #include <longreach/h5.h>
 #include <longreach/stream.h>
+#include "../include/longreach/stream.h"
+#include "../src/stream_private.h"
 
 #define OS __declspec(dllimport)
 OS __declspec(noreturn) void __cdecl exit(int);
@@ -23,6 +25,17 @@ static int exercise(int adapted)
         return 1;
     if (adapted ? _fseeki64(file, 1, 0) : native_seek(file, 1, 0))
         return 2;
+    if (adapted == 2) {
+        // Model the lost counter after a failed rewind. Leave the native
+        // read buffer live so the raw descriptor points past byte one.
+        char first;
+        if (_fseeki64(file, 0, 0) || fread(&first, 1, 1, file) != 1 || first != 'a')
+            return 5;
+        lr_stream *view = lr_stream_view(file);
+        if (!view) return 6;
+        view->position = -1;
+        if (_ftelli64(file) != 1) return 7;
+    }
     int status = adapted ? _fseeki64(file, -100, 2) : native_seek(file, -100, 2);
     long long position = adapted ? _ftelli64(file) : native_tell(file);
     char ch;
@@ -37,6 +50,7 @@ __declspec(noreturn) void __cdecl seek_failure_entry(void)
 {
     int native = exercise(0);
     int adapted = exercise(1);
+    if (!adapted) adapted = exercise(2);
     lr_thread_shutdown();
     lr_stdio_shutdown();
     if (!native && !adapted && puts("Longreach CRT failed seek position OK") < 0)

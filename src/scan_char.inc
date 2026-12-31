@@ -55,7 +55,7 @@ static int in_set(unsigned ch, input fmt, lr_size_t begin, lr_size_t end, unsign
    Cross-width transfers consume and produce whole scalars. */
 static lr_size_t characters(struct input text, lr_size_t start, struct input fmt,
                             lr_size_t begin, lr_size_t end, unsigned code, lr_size_t width,
-                            int to_wide, void *out, lr_locale_t locale)
+                            int to_wide, void *out, lr_locale_t locale, bool& encoding_error)
 {
     unsigned cp = lr_ctype(locale)->cp;
     lr_size_t consumed = 0, produced = 0;
@@ -78,7 +78,13 @@ static lr_size_t characters(struct input text, lr_size_t start, struct input fmt
         } else if (to_wide) {
             unsigned scalar;
             unsigned n = lr_decode_scalar(cp, (const char *)text.data + i, 4, &scalar);
-            if (!n || (code == '[' && !in_set(scalar, fmt, begin, end, cp)))
+            // A malformed sequence is an input failure, even after a
+            // valid prefix. Delimiters and width limits are normal stops.
+            if (!n) {
+                encoding_error = true;
+                break;
+            }
+            if (code == '[' && !in_set(scalar, fmt, begin, end, cp))
                 break;
             unsigned units = scalar > 0xffff ? 2 : 1;
             if (width < units)

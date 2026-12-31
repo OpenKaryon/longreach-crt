@@ -4,6 +4,8 @@
 extern "C" __declspec(dllimport) int __stdcall GetStringTypeW(unsigned long, const lr_wchar_t *, int,
                                                   unsigned short *);
 
+extern "C" __declspec(dllimport) int __cdecl iswctype(lr_wint_t, unsigned short);
+
 static int classify(unsigned c, const lr_region *region)
 {
     if (c >= 128 && region->cp && c != 0xffff) {
@@ -33,7 +35,12 @@ static int classify(unsigned c, const lr_region *region)
 
 int lr_wide_properties(lr_wint_t c, lr_locale_t locale)
 {
-    return classify(c, lr_ctype(locale));
+    const lr_region *region = lr_ctype(locale);
+    // Wide C input is already UTF-16. The system wide table differs
+    // from NLS even for U+0085. No LR handle crosses the CRT boundary.
+    if (!region->cp)
+        return iswctype(c, 0x1ff);
+    return classify(c, region);
 }
 
 extern "C" int __cdecl _isctype_l(int c, int mask, lr_locale_t locale)

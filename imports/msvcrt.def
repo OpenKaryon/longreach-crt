@@ -40,6 +40,7 @@ EXPORTS
     free
     fseek
     fwrite
+    iswctype
     malloc
     realloc
     memcpy
