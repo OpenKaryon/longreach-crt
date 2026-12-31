@@ -99,8 +99,12 @@ static unsigned long __stdcall exercise(void *arg)
         __atomic_fetch_add(&entries, 1, __ATOMIC_SEQ_CST);
         __atomic_fetch_sub(&inside, 1, __ATOMIC_SEQ_CST);
         _unlock_file(shared);
-        if (previous || tm->tm_year != (id ? 100 : 101) ||
-            !!_iswctype_l(0x0410, LR_UPPER, 0) != (int)id) return 33;
+        if (previous) return 33;
+        if (tm->tm_year != (id ? 100 : 101)) return 35;
+        // Both locales recognize the wide Cyrillic capital A. Only
+        // the CP1251 worker should classify byte 0xC0 as uppercase.
+        if (!_iswctype_l(0x0410, LR_UPPER, 0)) return 36;
+        if (!!_isctype_l(0xc0, LR_UPPER, 0) != (int)id) return 37;
         SetLastError(4242);
         lr_thread_detach();
         if (GetLastError() != 4242 || TlsGetValue(lr_calendar_slot) ||
