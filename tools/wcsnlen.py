@@ -17,12 +17,13 @@ MEMBER = "h5_wcsnlen.obj"
 
 
 def build(output, name, spec):
-    flags = implementation_flags(cflags(spec, "gnu") + ConsumerProfile(spec).flags)
+    flags = cflags(spec, "gnu") + ConsumerProfile(spec).flags
+    implementation = implementation_flags(flags) + ["-fdata-sections"]
     package = output / "wcsnlen" / name
     package.mkdir(parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        invoke(work, "clang", *flags, "-fdata-sections", ROOT / "src/h5_wcsnlen.cpp", "-o", MEMBER)
+        invoke(work, "clang", *implementation, ROOT / "src/h5_wcsnlen.cpp", "-o", MEMBER)
         ConsumerProfile(spec).check_objects(invoke, work, [MEMBER])
         prefix = "_" if spec["bits"] == 32 else ""
         expected = {prefix + "wcsnlen", "__imp_" + prefix + "wcsnlen"}
@@ -36,7 +37,7 @@ def build(output, name, spec):
     shutil.copyfile(ROOT / "LICENSE", package / "LICENSE")
     record = dict(target=spec["gnu"], file_abi=ConsumerProfile(spec).tag,
                   lconv_size=ConsumerProfile(spec).lconv_size, cflags=flags,
-                  definitions=sorted(expected), external=[],
+                  implementation_flags=implementation, definitions=sorted(expected), external=[],
                   sha256={p: digest(package / p) for p in (ARCHIVE, "LICENSE")})
     (package / "wcsnlen.json").write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
     print(name, "wcsnlen", digest(package / ARCHIVE), flush=True)

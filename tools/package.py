@@ -2,6 +2,7 @@
 """Build the three compact system CRT compatibility packages."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -46,19 +47,17 @@ def groups(profile):
     }
 
 
-def compile_static(work, spec, profile, flags):
+def compile_static(work, profile, flags):
     members, archives = {}, {}
     for library, stems in groups(profile).items():
         objects = []
         for stem in stems:
             obj = stem + ".obj"
-            unit = "src/" + ("timezone" if stem == "consumer_zone" else stem)
-            source = unit + (".cpp" if (ROOT / (unit + ".cpp")).is_file() else ".c")
-            language = implementation_flags(flags) if source.endswith(".cpp") else flags
+            source = "src/" + ("timezone" if stem == "consumer_zone" else stem) + ".cpp"
             extra = ["-fdata-sections"] if library != ARCHIVE or stem == "gnu_files" else []
             if stem == "consumer_zone":
                 extra.append("-DLR_CONSUMER_ZONE")
-            invoke(work, "clang", *language, *extra, ROOT / source, "-o", obj)
+            invoke(work, "clang", *flags, *extra, ROOT / source, "-o", obj)
             members[obj] = dict(source=source, source_sha256=digest(ROOT / source),
                                 extra_flags=extra, sha256=digest(work / obj))
             objects.append(obj)
@@ -95,6 +94,21 @@ def surface(work, spec, members):
     outside = symbols(work, "--undefined-only", list(members)) - defined
     frame = frame_symbol(spec["bits"], "gnu")
     return sorted(defined), sorted(outside - {frame}), frame if frame in outside else None
+
+
+def check_abi(name, defined, references, frame):
+    """Pin C names independently of implementation and archive hashes.
+
+    Hash the sorted, LF-separated llvm-nm names without a final newline.
+    Keep the host stack probe separate from system imports.
+    """
+    contract = json.loads((ROOT / "tests/abi.json").read_text())["targets"][name]
+    for key, names in (("definitions", defined), ("system_references", references)):
+        actual = hashlib.sha256("\n".join(names).encode("utf-8")).hexdigest()
+        if contract[key] != actual:
+            raise ValueError((name, key, "ABI drift", actual))
+    if contract["external_frame"] != frame:
+        raise ValueError((name, "host stack probe changed", frame))
 
 
 def system(work, spec, refs):
@@ -172,8 +186,9 @@ def package(root, name, spec):
     (kit / "include/longreach").mkdir(parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        archives, members = compile_static(work, spec, profile, flags)
+        archives, members = compile_static(work, profile, implementation_flags(flags))
         defined, refs, frame = surface(work, spec, members)
+        check_abi(name, defined, refs, frame)
         imports = system(work, spec, refs)
         files = {path: work / Path(path).name for path in h5_kit.ORDER}
         if set(files.values()) != {work / lib for lib in list(archives) + list(imports)}:

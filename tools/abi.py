@@ -30,6 +30,10 @@ class ConsumerProfile:
 
     def check_objects(self, invoke, out, objects):
         trace = invoke(out, "llvm-readobj", "--coff-directives", *objects)
+        sections = invoke(out, "llvm-readobj", "--sections", *objects)
+        for line in sections.splitlines():
+            if line.strip().startswith(("Name: .CRT", "Name: .tls", "Name: .ctors", "Name: .dtors")):
+                raise ValueError(("implicit initialization or compiler TLS", line.strip()))
         seen = []
         for block in trace.split("File: ")[1:]:
             name = block.splitlines()[0]
