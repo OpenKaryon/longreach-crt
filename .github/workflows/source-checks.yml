@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: MIT
-name: Source checks
+name: Longreach CRT CI
 
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -9,8 +12,107 @@ permissions:
 
 jobs:
   source:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Check Python syntax, MIT notices and host tool origins
         run: python3 -B tools/source_check.py
+      - name: Check relocated client flags
+        run: python3 -B tests/test_installed_flags.py
+
+  build:
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      inputs: ${{ steps.stage.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify LLVM 21.1.8 host tools
+        env:
+          SHA256: b3b7f2801d15d50736acea3c73982994d025b01c2f035b91ae3b49d1b575732b
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o llvm.tar.xz \
+            https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.8/LLVM-21.1.8-Linux-X64.tar.xz
+          echo "$SHA256  llvm.tar.xz" | sha256sum --check
+          mkdir llvm
+          tar -xJf llvm.tar.xz --strip-components=1 -C llvm \
+            --exclude='*.a' --exclude='*/include/*' --exclude='*/share/*'
+          llvm/bin/clang --version
+          echo "LLVM_BIN=$RUNNER_TEMP/llvm/bin" >> "$GITHUB_ENV"
+      - name: Build and verify all profiles, then link and inspect Windows clients
+        run: |
+          sudo install -d -o "$(id -u)" -g "$(id -g)" /project
+          git archive HEAD | tar -xf - -C /project
+          cd /project
+          out="$GITHUB_WORKSPACE/build/kits"
+          python3 -B tools/build.py --output "$out"
+          python3 -B tools/wcsnlen.py --output "$out"
+          python3 -B tools/verify.py "$out" --wcsnlen
+          python3 -B tools/check.py "$out" --github-security
+      - id: stage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-inputs-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            build/kits/h5-libs
+            build/kits/wcsnlen
+            build/kits/positive/*/*.exe
+            build/kits/positive/*/manifest.json
+
+  windows:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [functional, security]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.inputs }}
+          merge-multiple: true
+          path: build/inputs
+      - name: Check profile and digest, run clients and verify results
+        run: python -B tools/ci_windows.py ${{ matrix.suite }} build/inputs
+
+  package:
+    needs: [build, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.inputs }}
+          merge-multiple: true
+          path: build/inputs
+      - name: Package twice and compare every byte
+        run: |
+          for dest in dist comparison; do
+            python3 -B tools/bundle.py --output build/inputs --dest "$dest" --revision "$GITHUB_SHA"
+          done
+          diff -r dist comparison
+          cd dist
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: longreach-crt-${{ github.sha }}
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
