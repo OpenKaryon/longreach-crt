@@ -22,7 +22,18 @@ long long lr_tell_locked(lr_stream *s, void *file)
         *_errno() = 34;
         return -1;
     }
-    return lr_os_ftell(file);
+    int saved = *_errno();
+    *_errno() = 0;
+    long logical = lr_os_ftell(file);
+    if (logical < 0) {
+        // Native ftell can wrap while buffered output crosses LONG_MAX,
+        // even though the descriptor itself still fits in a signed long.
+        if (logical != -1 || !*_errno())
+            *_errno() = 34;
+        return -1;
+    }
+    *_errno() = saved;
+    return logical;
 }
 
 int lr_seek_binary_locked(lr_stream *s, void *file, long long offset, int origin)
