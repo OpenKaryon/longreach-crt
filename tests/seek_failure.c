@@ -20,6 +20,9 @@ OS long long __cdecl _ftelli64(void *);
 
 OS int __cdecl fflush(void *);
 OS int __cdecl fgetc(void *);
+OS int __cdecl ungetc(int, void *);
+OS int __cdecl native_get(void *);
+OS int __cdecl native_unget(int, void *);
 OS int __cdecl feof(void *);
 OS int __cdecl fseek(void *, long, int);
 OS long __cdecl ftell(void *);
@@ -106,11 +109,44 @@ static int exercise(int adapted)
     return failed ? 4 : 0;
 }
 
+// Compare stream state separately from the numeric position. A failed
+// SEEK_END can discard pushback and clear EOF even in the native CRT.
+static int buffered_state(int adapted, int at_end)
+{
+    void *file = tmpfile();
+    if (!file || (adapted && lr_stream_use_binary_position(file)) ||
+        fwrite("abcdef", 1, 6, file) != 6 ||
+        (adapted ? _fseeki64(file, 0, 0) : native_seek(file, 0, 0)))
+        return 50;
+    int (*get)(void *) = adapted ? fgetc : native_get;
+    if (at_end) {
+        for (int c = 'a'; c <= 'f'; ++c)
+            if (get(file) != c) return 51;
+        if (get(file) != -1 || !feof(file)) return 52;
+    } else if (get(file) != 'a' ||
+               (adapted ? ungetc('X', file) : native_unget('X', file)) != 'X') {
+        return 53;
+    }
+    int rc = adapted ? _fseeki64(file, -100, 2) : native_seek(file, -100, 2);
+    int end = feof(file);
+    long long pos = adapted ? _ftelli64(file) : native_tell(file);
+    int next = get(file);
+    lr_stream_forget(file);
+    if (native_close(file) || rc != -1 || end || next == 'X') return 54;
+    if (adapted && (pos != (at_end ? 6 : 0) || next != (at_end ? -1 : 'a')))
+        return 55;
+    return 0;
+}
+
 __declspec(noreturn) void __cdecl seek_failure_entry(void)
 {
     int native = exercise(0);
     int adapted = exercise(1);
     if (!adapted) adapted = exercise(2);
+    for (int end = 0; end < 2; ++end) {
+        if (!native) native = buffered_state(0, end);
+        if (!adapted) adapted = buffered_state(1, end);
+    }
     if (!adapted) {
         void *file = tmpfile();
         if (!file) exit(30);
