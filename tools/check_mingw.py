@@ -66,7 +66,7 @@ def check_joint(work, driver, command, profile, prefix, providers, external):
         # Check the wrapper's direct dependency and its final provider.
         member = "lib64_libmsvcrt_common_a-stat64.o"
         path = subprocess.check_output([driver, "-print-file-name=libmsvcrt.a"],
-                                       cwd=work, text=True).strip()
+                                       cwd=work, universal_newlines=True).strip()
         refs = invoke(work, "llvm-nm", "--undefined-only", "-A", path)
         if not re.search(re.escape(":" + member + ":") + r"\s+U _stat64$", refs, re.M):
             raise ValueError("unverified MinGW stat64 dependency")
