@@ -5,6 +5,10 @@ records every installed file and the three package manifest digests. Source and 
 in the manifests. For an exact comparison use Linux x86-64 with LLVM
 21.1.8 and source mounted at /project. Set LLVM_BIN=/opt/llvm-21/bin when
 using that compiler layout. No network is needed for the build.
+The build and the standard verification, link and packaging steps use
+no MinGW SDK. The compiler disables standard include directories with
+-nostdinc. The functional executables link with /nodefaultlib and their
+own entry points. The existing-toolchain checks below are optional.
 
     python3 -B tools/build.py --output /output
     python3 -B tools/verify.py /output
@@ -118,7 +122,16 @@ handle while switching native LC_CTYPE to Russian and back, checking
 the mask and both case conversions. The seek_failure test injects a lost
 binary counter after read-ahead and at 5 GiB plus 17 bytes. It checks
 position queries, cookie preservation and a wide line containing 0xffff
-after successful fseek and fsetpos.
+after successful fseek and fsetpos. It also injects the lost counter
+immediately before fputws, fgetws and fgetwc. Check the three UTF-16
+units, EOF and error indicators, the cursor across fflush and the next
+unread character. The last read at EOF must still report EOF.
+
+Without an SDK, stdio_lines.exe checks getc, putc, fread and fwrite
+with real bytes and a position check after each call. tools/check.py
+inspects those four routes plus wcrtomb_s, localeconv and _iswctype_l
+in the stdio_lines, native_locale and wide_ctype link maps. It checks
+both the LR import slots and their backing functions.
 
 The standalone owner header is compiled in C and C++. The scan probe
 covers descending ranges, a CP932 trail byte equal to the closing
@@ -201,7 +214,7 @@ the file and locale tags and links without default libraries. Require
 GNU x87 long double with 64 bits of precision, maximum exponent 16384
 and storage of 12 bytes on i686 or 16 bytes on AMD64.
 
-Check 34 references per language and target, including search, plain
+Check 41 references per language and target. The original 34 cover search, plain
 stat/fstat, position and cookie calls, locale control and calendar calls.
 The isolated link map must assign 30 names on MinGW 5 and 33 on MinGW 13
 to Longreach archives. A second link uses the normal SDK driver for
@@ -219,6 +232,14 @@ msvcrt.dll. On Windows 7 verify that the MinGW wrapper references
 _stat64 directly and the joint image resolves it to narrow_status.obj.
 Only kernel32.dll and msvcrt.dll may appear in its import table.
 
+The seven additional references must be present in runtime.obj and
+resolve to the expected providers in the joint map. getc and putc use
+stdio_char.obj, fread and fwrite use stdio_iat.obj. The wcrtomb_s and
+_iswctype_l import slots lead to wcrtomb.obj and ctype.obj. XP uses
+system localeconv. The 152-byte layout uses h5_lconv.obj. Of these
+seven names only fread, fwrite and localeconv appear in the system
+imports. An adapter can itself call the native function.
+
 The script does not execute target code. Add --save-clients /clients
 to retain joint-c.exe, joint-cxx.exe and their maps under /clients/TARGET.
 Use a fresh destination. Run each EXE on Windows in an empty writable
@@ -226,7 +247,13 @@ directory. Require exit zero and "Longreach CRT GNU joint client OK".
 Both languages check fpos_t against long long for type, eight-byte size
 and alignment. Each program seeks to 5 GiB plus 17, saves the cookie,
 seeks back to zero and restores the offset. It also checks stat on the
-empty file and both signs of difftime against epoch zero.
+empty file and both signs of difftime against epoch zero. A separate
+three-byte file exercises single-byte and block I/O. Verify offsets
+1 and 3 in each direction and the final length. Require a Russian
+decimal comma (including the wide field for the 152-byte layout),
+explicit C locale classification and CP1251 conversion of U+0410 to C0.
+When Japanese LC_CTYPE is available require U+65E5 to produce 93 FA.
+Otherwise record "SKIP native Japanese LC_CTYPE unavailable".
 
 The active GNU headers did not declare _wcreate_locale on any profile.
 Check its direct LR declaration separately and do not infer an IAT

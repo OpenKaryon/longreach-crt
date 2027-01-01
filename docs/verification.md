@@ -1,5 +1,52 @@
 # Candidate verification
 
+## Follow-up to 751f371
+
+A clean export of 6e7dd9b built on Linux with Python 3.6.8 and LLVM
+21.1.8 without a target SDK. The 63 core files, three optional wcsnlen
+packages and 30 functional programs matched the tested build byte for
+byte. Only stdio_wchar.obj in longreach-stdio-iat.lib changed relative
+to 751f371. External definitions, system references, link order, ABI
+tags and installed headers are unchanged.
+
+| Target | Objects | External definitions | libraries.json SHA-256 |
+| --- | ---: | ---: | --- |
+| xp-x86 | 58 | 349 | `5063257bb3bc82a19db4a59903450b0a35d4b3f8bf61d7b3bb2c55f8fee6ab93` |
+| xp-x64 | 56 | 336 | `359c536a5d31555734ccc255b703d6b9371effc31b02088b11cbb855d0101816` |
+| win7-x64-mingw13 | 57 | 341 | `ca6568b82db321c56e3280dd26878f6cba7313d7814ff695e8bc8fcdb3e8902d` |
+
+| System | Functional programs | External C and C++ clients | Unavailable native selections |
+| --- | ---: | ---: | --- |
+| XP SP3 x86, build 2600 | 10/10 | 2/2 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| XP x64 SP2, build 3790 | 10/10 | 2/2 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| Windows 7 SP1 AMD64, build 7601 | 10/10 | 2/2 | UTF-8 LC_ALL |
+| Windows 11, all three profiles | 30/30 | 6/6 | UTF-8 LC_ALL on each profile |
+
+Each guest returned matching executable digests. The same three cases
+ran on each target and on Windows 11.
+
+1. With the counter set to -1 just before I/O, the baseline wrote only
+   A and 0xffff, returned failure and left four bytes. Reading a fresh
+   A, 0xffff, B, Z returned only A. Both the line and single-unit probes
+   lost pending input on flush and jumped to byte eight. After the fix,
+   all six bytes round trip. Flushing after the line preserves offset six
+   and the next Z. Flushing after the single 0xffff preserves offset four
+   and the next B. The test models the state after loss of position.
+   It does not reproduce an underlying disk failure.
+2. On both revisions, C and C++ clients read and wrote ABC with positions
+   one and three in each direction. The separate large-offset test kept
+   its file empty. All four byte I/O functions resolved to LR.
+3. Both revisions passed explicit wide classification, CP1251 conversion
+   and decimal comma checks with the expected providers. The 152-byte
+   adapter also returned the wide comma. CP932 ran on Windows 7 and 11.
+   Unavailable selections on XP are excluded from coverage.
+
+The optional client check inspected 41 references per language and
+profile, 246 total. Its consumer SDKs supply their own headers and
+startup. The standard probes independently checked the seven additional
+providers without those SDKs. These local runs exclude Qt builds and
+the GitHub-only security suite.
+
 ## Follow-up to 26fac1c
 
 Linux LLVM 21.1.8 rebuilt a clean export of 0feebfe. The working build

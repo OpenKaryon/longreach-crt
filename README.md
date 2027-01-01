@@ -8,6 +8,12 @@ units, including the optional wcsnlen provider, use freestanding C++23.
 Applications keep the C ABI. They can still use a C compiler and linker.
 No target C++ standard library, exceptions or RTTI are required.
 
+Building, verifying, testing and packaging the kits requires no MinGW
+SDK or Windows SDK. The target names identify consumer ABI layouts.
+[Optional external client checks](docs/reproduction.md#existing-mingw-toolchains)
+use an existing consumer toolchain to verify its headers and startup.
+Those inputs never enter the kits.
+
 | Target | Minimum OS | time_t | off_t | lconv bytes |
 | --- | --- | ---: | ---: | ---: |
 | xp-x86 | Windows XP SP3 | 32 | 64 | 48 |

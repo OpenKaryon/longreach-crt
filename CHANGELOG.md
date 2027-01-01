@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Preserve 0xffff in binary wide lines and keep the next unread unit
+  across input flush even when the tracked position has been lost.
+- Check narrow I/O and locale providers in the SDK-free link maps and
+  in optional external C and C++ clients.
+
 - Report unread pipe bytes in descriptor status and query the final
   link itself in path status, including dangling junctions and symlinks.
 - Match system scanf consumption of an incomplete decimal exponent

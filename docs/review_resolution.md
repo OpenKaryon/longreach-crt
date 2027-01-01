@@ -1,5 +1,18 @@
 # Review dispositions for the compact layer
 
+## Review of 751f371
+
+See [verification](verification.md#follow-up-to-751f371) for the controls.
+
+| # | Finding | Resolution |
+| --- | --- | --- |
+| 1 | Binary 0xffff after loss of position | Confirmed with the lost counter injected before each operation. Keep binary handling and mark pending input even when the offset is unknown. |
+| 2 | Narrow I/O through consumer headers | Coverage gap. Existing calls selected the expected LR functions. Verify four routes and cursor changes during data transfer in a separate small file. |
+| 3 | Locale providers through consumer headers | Coverage gap. Verify import slots, function owners, decimal fields, explicit classification and conversion bytes. Keep native localeconv on XP. |
+
+The default tests also verify all seven providers without a target SDK.
+The optional client test is the only one that checks actual SDK macros.
+
 ## Review of 26fac1c
 
 See [verification](verification.md#follow-up-to-26fac1c) for the controls.

@@ -57,7 +57,11 @@ For binary wide lines containing the code unit 0xffff, use the explicit
 binary opt-in above. Without it, fgetws and fputws follow the native
 WEOF ambiguity even on a borrowed binary FILE. A line can end early
 with no ferror indication. Single-unit operations retain the system
-return convention in both modes.
+return convention in both modes. Losing a tracked offset after an I/O
+failure leaves the explicit binary mode active. A complete 0xffff unit
+with clear EOF and error indicators remains data. Input flush preserves
+the next unread unit when the native position can be recovered. The
+limits on recovering large positions still apply.
 
 Include longreach/h5.h alone for the detach and shutdown declarations.
 Keep longreach/locale.h separate from native headers that declare the
