@@ -94,6 +94,80 @@ static int timestamp_fields(void)
     return 0;
 }
 
+OS int __stdcall CreateDirectoryW(const lr_wchar_t *, void *);
+OS int __stdcall RemoveDirectoryW(const lr_wchar_t *);
+OS unsigned long __stdcall GetFullPathNameW(const lr_wchar_t *, unsigned long,
+                                            lr_wchar_t *, lr_wchar_t **);
+OS int __stdcall DeviceIoControl(void *, unsigned long, void *, unsigned long,
+                                 void *, unsigned long, unsigned long *, void *);
+OS int __stdcall SetFileTime(void *, const void *, const void *, const void *);
+
+static const lr_wchar_t target[] = L"lr-target";
+static const lr_wchar_t link_name[] = L"lr-junction";
+
+static int make_junction(void)
+{
+    // NTFS mount point data. Offsets and lengths are in bytes, relative
+    // to path. The internal and display names are both NUL terminated.
+    struct {
+        unsigned long tag;
+        unsigned short length, reserved, offset, bytes, display, display_bytes;
+        lr_wchar_t path[526];
+    } data = {0};
+    data.tag = 0xa0000003UL;
+    data.path[0] = data.path[3] = '\\';
+    data.path[1] = data.path[2] = '?';
+    unsigned long n = GetFullPathNameW(target, 260, data.path + 4, 0);
+    if (!n || n >= 260 || data.path[5] != ':') return 1;
+    data.bytes = (unsigned short)(2 * (n + 4));
+    data.display = data.bytes + 2;
+    data.display_bytes = (unsigned short)(2 * n);
+    data.length = 8 + data.display + data.display_bytes + 2;
+    for (unsigned i = 0; i < n; ++i)
+        data.path[n + 5 + i] = data.path[4 + i];
+    void *h = CreateFileW(link_name, 0x40000000UL, 0, 0, 3, 0x02200000UL, 0);
+    if (h == (void *)-1) return 1;
+    unsigned long returned;
+    int ok = DeviceIoControl(h, 0x900a4, &data, 8 + data.length, 0, 0, &returned, 0);
+    return !CloseHandle(h) || !ok;
+}
+
+static int entry_status(lr_time64_t *stamp, int detached)
+{
+    struct lr_stat64 a, b, c, d;
+    if (_stat64("lr-junction", &a) || _wstat64(link_name, &b) ||
+        native_status("lr-junction", &c) || native_wstatus(link_name, &d) ||
+        !(a.st_mode & 0040000) || a.st_mode != b.st_mode ||
+        a.st_mode != c.st_mode || a.st_mode != d.st_mode ||
+        a.st_mtime != b.st_mtime || a.st_mtime == 946684800 ||
+        (detached && a.st_mtime != *stamp)) return 1;
+    *stamp = a.st_mtime;
+    return 0;
+}
+
+static int junction_status(void)
+{
+    if (!CreateDirectoryW(target, 0)) return 150;
+    if (!CreateDirectoryW(link_name, 0)) { RemoveDirectoryW(target); return 151; }
+    int failed = make_junction();
+    // Distinguish the target from its link even on coarse clocks.
+    long long year_2000 = 125911584000000000LL;
+    void *dir = CreateFileW(target, 256, 7, 0, 3, 0x02000000UL, 0);
+    if (dir == (void *)-1) failed = 1;
+    else {
+        if (!SetFileTime(dir, 0, 0, &year_2000)) failed = 1;
+        if (!CloseHandle(dir)) failed = 1;
+    }
+    lr_time64_t stamp = 0;
+    struct lr_stat64 st;
+    if (!failed && (_wstat64(target, &st) || st.st_mtime != 946684800 ||
+                    entry_status(&stamp, 0))) failed = 1;
+    if (!RemoveDirectoryW(target)) failed = 1;
+    if (!failed && entry_status(&stamp, 1)) failed = 1;
+    if (!RemoveDirectoryW(link_name)) failed = 1;
+    return failed ? 152 : 0;
+}
+
 int path_errors(void)
 {
     const unsigned long missing[] = {53, 67, 161};
@@ -111,5 +185,6 @@ int path_errors(void)
         *_errno() != 2 || _get_doserrno(&dos) || dos != 2)
         return 102;
     int status = timestamp_fields();
-    return status ? status : status_controls();
+    if (!status) status = status_controls();
+    return status ? status : junction_status();
 }

@@ -66,6 +66,9 @@ def build(output, name, spec, security=False):
         kernel_sizes = {"CreatePipe": 16, "WriteFile": 20, "CreateFileW": 28,
                         "CloseHandle": 4, "DeleteFileW": 4, "DeviceIoControl": 32,
                         "SetEnvironmentVariableW": 8, "SetFileApisToOEM": 0, "SetFileApisToANSI": 0}
+        junction_controls = {"CreateDirectoryW": 8, "RemoveDirectoryW": 4,
+                             "GetFullPathNameW": 16, "SetFileTime": 16}
+        kernel_sizes.update(junction_controls)
         if security:
             kernel_sizes.update(CreateThread=24, CreateEventW=16, SetEvent=4, GetExitCodeThread=8)
         kernel = ["LIBRARY kernel32.dll", "EXPORTS"]
@@ -111,7 +114,7 @@ def build(output, name, spec, security=False):
                    for item in metadata["imports"].values()}
         allowed["msvcrt.dll"].update({"exit", "puts", "tmpfile", "fclose", "fseek", "ftell", "fgetws", "fputws",
                                      "setlocale", "localeconv", "_snprintf", "fopen", "_open_osfhandle", "_fdopen"})
-        file_mode_controls = {"SetFileApisToOEM", "SetFileApisToANSI"}
+        file_mode_controls = {"SetFileApisToOEM", "SetFileApisToANSI", *junction_controls}
         allowed["kernel32.dll"].update(set(kernel_sizes) - file_mode_controls)
         record = dict(target=spec["gnu"], subsystem=spec["subsystem"], sha256={}, imports={})
         probes = ["positive", "wcsnlen", "stdio_lines", "seek_failure", "native_locale",

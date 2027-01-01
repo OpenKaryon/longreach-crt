@@ -63,8 +63,11 @@ extern "C" int __cdecl _wstat64(const lr_wchar_t *path, lr_stat64 *out)
     }
     unsigned letter = lower(drive[0]);
     unsigned device = letter >= 'a' && letter <= 'z' && drive[1] == ':' ? letter - 'a' : 0;
-    /* Query metadata only. Share read, write and delete. Allow directories. */
-    void *handle = CreateFileW(path, 0, 7, 0, 3, 0x02000000UL, 0);
+    // Query the final entry itself, including a junction or a dangling
+    // symbolic link. Never reinterpret the literal path as a search mask.
+    constexpr unsigned long directory = 0x02000000UL; // FILE_FLAG_BACKUP_SEMANTICS
+    constexpr unsigned long entry = 0x00200000UL;     // FILE_FLAG_OPEN_REPARSE_POINT
+    void *handle = CreateFileW(path, 0, 7, 0, 3, directory | entry, 0);
     if (handle == (void *)-1)
         return path_failure(GetLastError());
     Owner<void, CloseHandle> file(handle);
