@@ -58,6 +58,7 @@
   "SetFilePointerEx": 20,
   "SetEndOfFile": 4,
   "GetFileType": 4,
+  "PeekNamedPipe": 24,
   "GetFullPathNameW": 16,
   "GetCurrentDirectoryW": 8,
   "GetDriveTypeW": 4,

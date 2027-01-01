@@ -2,6 +2,7 @@
 #include <longreach/calendar.h>
 #include <longreach/h5.h>
 #include <longreach/stream.h>
+#include <longreach/files.h>
 #define OS __declspec(dllimport)
 OS __declspec(noreturn) void __cdecl exit(int);
 OS int __cdecl puts(const char *);
@@ -63,6 +64,44 @@ static int text_case(void)
     return status ? 12 : 0;
 }
 
+int __cdecl _fstat64(int, struct lr_stat64 *);
+int __cdecl _fstat32(int, struct lr_stat32 *);
+int __cdecl _fstat32i64(int, struct lr_stat32i64 *);
+int __cdecl _fstat64i32(int, struct lr_stat64i32 *);
+OS int __cdecl native_fstatus(int, struct lr_stat64 *);
+OS int __cdecl _read(int, void *, unsigned);
+OS int __cdecl _close(int);
+
+static int pipe_size(int fd, int expected)
+{
+    struct lr_stat64 reference, full;
+    struct lr_stat32 small;
+    struct lr_stat32i64 large;
+    struct lr_stat64i32 mixed;
+    return native_fstatus(fd, &reference) || reference.st_size != expected ||
+           _fstat64(fd, &full) || full.st_size != expected || full.st_mode != reference.st_mode ||
+           _fstat32(fd, &small) || small.st_size != expected ||
+           _fstat32i64(fd, &large) || large.st_size != expected ||
+           _fstat64i32(fd, &mixed) || mixed.st_size != expected;
+}
+
+static int pipe_status(void)
+{
+    void *read, *write;
+    if (!CreatePipe(&read, &write, 0, 0)) return 40;
+    int fd = native_open_handle((__INTPTR_TYPE__)read, 0x8000);
+    if (fd < 0) { CloseHandle(read); CloseHandle(write); return 41; }
+    unsigned long written;
+    char bytes[3];
+    int failed = !WriteFile(write, "abc", 3, &written, 0) || written != 3 ||
+                 pipe_size(fd, 3) || _read(fd, bytes, 1) != 1 || bytes[0] != 'a' ||
+                 pipe_size(fd, 2) || _read(fd, bytes, 2) != 2 ||
+                 bytes[0] != 'b' || bytes[1] != 'c' || pipe_size(fd, 0);
+    if (!CloseHandle(write) || pipe_size(fd, 0)) failed = 1;
+    if (_close(fd)) return 42;
+    return failed ? 43 : 0;
+}
+
 static int pipe_case(void)
 {
     void *read, *write;
@@ -88,6 +127,7 @@ __declspec(noreturn) void __cdecl file_modes_entry(void)
     if (seed == (void *)-1) exit(30);
     if (!CloseHandle(seed)) exit(31);
     int append = append_case(), text = text_case(), pipe = pipe_case();
+    if (!pipe) pipe = pipe_status();
     lr_thread_shutdown();
     lr_stdio_shutdown();
     if (!DeleteFileW(wide_name) && !append && !text && !pipe) exit(32);

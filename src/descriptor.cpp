@@ -5,6 +5,8 @@
 #endif
 
 extern "C" __declspec(dllimport) unsigned long __stdcall GetFileType(void *);
+extern "C" __declspec(dllimport) int __stdcall PeekNamedPipe(
+    void *, void *, unsigned long, unsigned long *, unsigned long *, unsigned long *);
 extern "C" __declspec(dllimport) int __stdcall GetFileSizeEx(void *, long long *);
 
 extern "C" long long __cdecl _filelengthi64(int fd)
@@ -34,7 +36,12 @@ extern "C" int __cdecl _fstat64(int fd, lr_stat64 *out)
     out->st_nlink = 1;
     out->st_mode = kind == 2 ? 0020000 : 0010000;
     out->st_ino = out->st_uid = out->st_gid = 0;
-    out->st_size = out->st_atime = out->st_ctime = out->st_mtime = 0;
+    out->st_atime = out->st_ctime = out->st_mtime = 0;
+    // The pipe size is the unread byte count at the descriptor. A
+    // write-only or disconnected end can still have a valid status.
+    unsigned long available = 0;
+    out->st_size = kind == 3 && PeekNamedPipe(handle, nullptr, 0, nullptr, &available, nullptr)
+        ? available : 0;
     return 0;
 }
 
