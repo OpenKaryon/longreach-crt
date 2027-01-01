@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Preserve time32 status records for files dated beyond 2038. Mark
+  individual dates above 2147483647 seconds with -1.
+- Recover a lost tracked binary input position before flushing read-ahead.
+- Check native narrow reopen policy separately from LR path identity on
+  ANSI and OEM systems. Verify timestamp updates through both wide names.
+- Check joint MinGW and LR symbol providers and add runnable C and C++
+  clients for fpos_t round trips beyond 4 GiB.
+
 - Recover a lost binary FILE counter on fseek and fsetpos. Check ftell
   and fgetpos against the same recovery limit as _ftelli64.
 - Follow the process ANSI/OEM file mode for default C paths, including

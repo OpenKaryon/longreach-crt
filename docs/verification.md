@@ -1,5 +1,66 @@
 # Candidate verification
 
+## Follow-up to db7b864
+
+[0eb90c0](https://github.com/OpenKaryon/longreach-crt/commit/0eb90c0f83c5311f432f7fa9366ed94115a5b702)
+was rebuilt from a clean Git export with Linux LLVM 21.1.8. All 63 core
+files, three optional wcsnlen packages and 30 functional programs matched
+the working build byte for byte. Only longreach-consumer.lib and
+longreach-stdio-iat.lib changed relative to db7b864. The external
+definitions, system references, link order and installed headers stayed
+the same.
+
+| Target | Objects | External definitions | libraries.json SHA-256 |
+| --- | ---: | ---: | --- |
+| xp-x86 | 58 | 349 | `2a20d07e5112667b10be493519abc9c31deed167ead154ef012f7c0fd4716127` |
+| xp-x64 | 56 | 336 | `8da784939363b5646537323fa47a890cda93248a9af6a9e8f73d35916f9c7510` |
+| win7-x64-mingw13 | 57 | 341 | `b7095e4e50d7ae4ca2786cbecb4a85d1f430315e763797ff8c0b42aef9c52baf` |
+
+[GitHub Actions](https://github.com/OpenKaryon/longreach-crt/actions/runs/53058520194)
+passed 30 functional and three security programs on Windows Server 2022.
+The three ZIP files and SHA256SUMS matched local packaging byte for byte.
+All three functional runs reported native ANSI selection in OEM mode.
+The same input selected the OEM file on the three older Windows systems
+and Windows 11. Use wide paths when file identity must survive that
+difference.
+
+With the candidate kit selected throughout each SDK, the six C and C++
+links checked 34 references each. The XP drivers retained system difftime,
+gmtime, localtime and mktime. In the Windows 7 profile the MinGW 13 stat64 wrapper
+resolved _stat64 to longreach-consumer:narrow_status.obj. The two Win7
+clients had no _stat64 import. All six used stdio_cookie.obj for fgetpos and
+fsetpos with the SDK's eight-byte fpos_t. Each saved and restored the
+offset 5368709137 in a tracked binary file.
+
+| System | Functional programs | SDK clients | Unavailable native selections |
+| --- | ---: | ---: | --- |
+| XP SP3 x86, build 2600 | 10/10 | 2/2 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| XP x64 SP2, build 3790 | 10/10 | 2/2 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| Windows 11, all three profiles | 30/30 | 6/6 | UTF-8 LC_ALL on each profile |
+| Windows Server 2022, all three profiles | 30/30 | Outside CI | UTF-8 LC_ALL on each profile |
+
+Copied-back XP executables matched their local SHA-256 values. The native
+Windows 7 SP1 AMD64 control on build 7601 covered db7b864. For that
+profile the revised results in this table cover Windows 11 and Server
+2022. Native locale skips do not count as coverage.
+
+The following controls compare db7b864 and the revised code.
+
+- An injected loss of the binary position after reading `a` led to a
+  repeated `b` or premature EOF after reading `b` and flushing. Both cases
+  now resume at byte offset two with `c`. Ordinary loss remains unproven.
+- The time32 status forms previously returned ERANGE for a file dated
+  2040. Narrow, wide and descriptor calls now retain the record and
+  report -1 for that date. Full time64 values remain exact. At the first
+  second above 2147483647, native XP x86 returned -2147483648. LR uses
+  -1 consistently. These checks cover the LR date boundary, without
+  assuming that all system CRTs apply identical time zone corrections.
+- Timestamp updates through the same narrow byte spelling selected the
+  expected wide file in both process modes. An explicit LR ANSI page
+  selected the ANSI file even in OEM mode. The other file kept its date.
+
+These are CRT and SDK client checks. They do not qualify a Qt rebuild.
+
 ## Follow-up to 6cb1f1c
 
 Linux LLVM 21.1.8 rebuilt a clean Git export of aef1f31. All 63 core

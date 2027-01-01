@@ -128,7 +128,13 @@ on the literal and on the returned bytes. The program reports which
 file the native CRT selected in OEM mode. The CI parser requires
 exactly one such observation before the success message. Hosts with
 other page pairs omit this fixture and cannot qualify it in CI.
-The explicit page check runs on all hosts.
+The fixture writes distinct timestamps with narrow _utime64, checks
+_stat64 and verifies both wide paths after each operation. It repeats
+the OEM update with the LR code page explicitly set to the ANSI page.
+A separate single-name test of an explicit page runs on all hosts.
+For real files at the time32 ceiling and in 2040 the program compares
+narrow, wide and descriptor status in three layouts. A synthetic record
+tests individual date fields and the independent signed size limit.
 The same program compares native and adapted status for a file held
 without sharing, after close, and for wildcard patterns. It imports the
 system _findfirst64, _stat64 and _wstat64 as independent controls.
@@ -190,7 +196,26 @@ to Longreach archives. A second link uses the normal SDK driver for
 the remaining names. On XP verify msvcrt.dll imports for difftime,
 gmtime, localtime and mktime. On Windows 7 verify the MinGW stat64
 wrapper in the GNU LLD map. This second check requires the corresponding
-SDK libraries and startup. Neither test runs the linked client.
+SDK libraries and startup.
+
+A third link combines both objects with a runtime probe, the kit and
+normal SDK startup. If the driver injects a kit by default, point that
+path at the same candidate for the entire check. Inspect the joint COFF
+map for the same LR providers, including stdio_cookie.obj for fgetpos
+and fsetpos. On XP the four calendar functions must still come from
+msvcrt.dll. On Windows 7 verify that the MinGW wrapper references
+_stat64 directly and the joint image resolves it to narrow_status.obj.
+Only kernel32.dll and msvcrt.dll may appear in its import table.
+
+The script does not execute target code. Add --save-clients /clients
+to retain joint-c.exe, joint-cxx.exe and their maps under /clients/TARGET.
+Use a fresh destination. Run each EXE on Windows in an empty writable
+directory. Require exit zero and "Longreach CRT GNU joint client OK".
+Both languages check fpos_t against long long for type, eight-byte size
+and alignment. Each program seeks to 5 GiB plus 17, saves the cookie,
+seeks back to zero and restores the offset. It also checks stat on the
+empty file and both signs of difftime against epoch zero.
+
 The active GNU headers did not declare _wcreate_locale on any profile.
 Check its direct LR declaration separately and do not infer an IAT
 requirement. The driver and its headers remain external.

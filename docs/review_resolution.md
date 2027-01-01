@@ -1,5 +1,22 @@
 # Review dispositions for the compact layer
 
+## Review of db7b864
+
+The [Server 2022 control](https://github.com/OpenKaryon/longreach-crt/actions/runs/53056754506)
+showed that system fopen and _open selected the ANSI file in OEM mode
+even on a literal name before enumeration. Both reads succeeded. The
+[corrected test](https://github.com/OpenKaryon/longreach-crt/actions/runs/53057308010)
+requires the same result for the returned bytes and checks LR identity
+separately against the wide paths. No library change was needed for CI.
+
+| # | Finding | Resolution |
+| --- | --- | --- |
+| 1 | Joint stat provider | Confirmed the MinGW 13 wrapper calls LR _stat64 in a joint image. XP calendar calls still use system imports. Added a joint link and provider checks. |
+| 2 | Narrow _utime64 | Both wide paths retained the expected dates in ANSI and OEM modes, including a named LR locale in OEM mode. Added regression checks. |
+| 3 | time32 status | Reproduced rejection of the entire record. Preserve it and report -1 per overflowing date. See the [XP boundary difference](integration.md). |
+| 4 | Binary input flush | Reproduced repeated and skipped bytes after injecting counter loss. Recover the logical input position before discarding read-ahead. Ordinary counter loss remains unproven. |
+| 5 | GNU fpos_t | Confirmed the type, size and alignment in C and C++ on all three SDKs. Added a runtime round trip above 4 GiB. |
+
 ## Review of 6cb1f1c
 
 See [verification](verification.md#follow-up-to-6cb1f1c) for the controls.

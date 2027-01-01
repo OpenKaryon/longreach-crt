@@ -37,6 +37,9 @@ restores the binary counter. When recovery exceeds this limit, ftell,
 _ftelli64 and fgetpos fail with ERANGE and fgetpos leaves its output
 untouched. This limit applies to recovery only. With a known position,
 fgetpos and _ftelli64 retain the full offset and ftell checks long range.
+When a tracked binary input stream has pending data and its counter
+is lost, fflush recovers the logical cursor under the same limit before
+discarding read-ahead. An earlier read offset is no longer reliable.
 A failed descriptor seek attempts to restore the saved position.
 A second device failure can prevent recovery.
 Native formatting does not share the adapter's lock.
@@ -170,7 +173,15 @@ to obtain the actual length.
 The unsigned 32-bit find size is the low DWORD. Use a 64-bit size record
 for the actual length. A time32 search reports -1 for each timestamp
 outside its range and continues enumerating entries. Use a time64 search
-to retain the full date. This rule applies to search records only.
+to retain the full date.
+
+For narrow, wide and descriptor status queries, a time32 field above
+2147483647 seconds is returned as -1. The other fields remain available
+if the record fits its size type. This includes plain stat on the XP
+x86 profile. On XP SP3 x86, native status returned -1 for a file dated
+2040 but wrapped 2147483648 to -2147483648. LR consistently uses -1
+above the boundary. Choose time64 for exact dates beyond it.
+
 With LR C selected, narrow search, stat and utime follow the process file
 API mode. In ANSI mode they use the system ANSI page. In OEM mode the
 search uses wide APIs and converts both the pattern and result using
