@@ -12,6 +12,7 @@ import tempfile
 from abi import ConsumerProfile
 from compiler import ROOT, invoke, symbols
 from config import targets
+from providers import check_routes, owner, routes
 
 
 def check_sdk(work, driver, command, profile, prefix):
@@ -38,23 +39,23 @@ def check_sdk(work, driver, command, profile, prefix):
     return names
 
 
-def owner(rows, name):
-    matches = [row[-1] for row in rows if len(row) >= 4 and row[1] == name]
-    if len(matches) != 1:
-        raise ValueError(("ambiguous or missing map entry", name, matches))
-    return matches[0]
-
-
 def check_joint(work, driver, command, profile, prefix, providers, external):
     # Keep real startup and default libraries. The explicit kit precedes
     # implicit runtime libraries from the driver. Inspect the final image.
     subprocess.run([*command[:-1], ROOT / "tests/mingw_runtime.c", "-o", "runtime.obj"],
                    cwd=work, check=True)
     profile.check_objects(invoke, work, ["runtime.obj"])
+    runtime = {}
+    for group in routes(prefix, profile.lconv_size == 152).values():
+        runtime.update(group)
+    missing = runtime.keys() - symbols(work, "--undefined-only", ["runtime.obj"])
+    if missing:
+        raise ValueError(("missing runtime references", sorted(missing)))
     subprocess.run([driver, "runtime.obj", "consumer.obj", "external.obj", "@link.rsp",
                     "-Wl,--no-gc-sections,--no-demangle,--Xlink=/map:joint.map",
                     "-o", "joint.exe"], cwd=work, check=True)
     rows = [line.split() for line in (work / "joint.map").read_text().splitlines()]
+    check_routes(rows, runtime, prefix)
     for name, provider in providers.items():
         if owner(rows, name) != provider:
             raise ValueError(("joint provider changed", name, provider, owner(rows, name)))
@@ -62,6 +63,11 @@ def check_joint(work, driver, command, profile, prefix, providers, external):
     imports = {s.lower() for s in re.findall(r"^  Name: (\S+)", raw, re.M)}
     if imports != {"kernel32.dll", "msvcrt.dll"}:
         raise ValueError(("joint DLLs", imports))
+    native = set(re.findall(r"Symbol: (\w+)", raw))
+    selected = {"getc", "putc", "fread", "fwrite", "wcrtomb_s", "localeconv", "_iswctype_l"}
+    # The LR adapters still call the native block I/O and locale providers.
+    if native & selected != {"fread", "fwrite", "localeconv"}:
+        raise ValueError(("unexpected joint native routes", sorted(native & selected)))
     if profile.lconv_size == 152:
         # Check the wrapper's direct dependency and its final provider.
         member = "lib64_libmsvcrt_common_a-stat64.o"
@@ -83,6 +89,7 @@ def check_joint(work, driver, command, profile, prefix, providers, external):
     for op in ("fgetpos", "fsetpos"):
         if owner(rows, prefix + op) != "longreach-stdio-iat:stdio_cookie.obj":
             raise ValueError(("joint cookie provider", op))
+    return runtime
 
 
 def check(output, target, driver, save_clients=None):
@@ -147,7 +154,9 @@ def check(output, target, driver, save_clients=None):
                     raise ValueError((target, lang, "unexpected provider", name, provider))
                 print(target, lang, name, provider)
             external = check_sdk(work, driver, command, profile, prefix)
-            check_joint(work, driver, command, profile, prefix, providers, external)
+            runtime = check_joint(work, driver, command, profile, prefix, providers, external)
+            for name in sorted(runtime):
+                print(target, lang, name, runtime[name])
             if save_clients:
                 dest = save_clients / target
                 dest.mkdir(parents=True, exist_ok=True)
