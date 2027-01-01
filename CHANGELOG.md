@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Report unread pipe bytes in descriptor status and query the final
+  link itself in path status, including dangling junctions and symlinks.
+- Match system scanf consumption of an incomplete decimal exponent
+  while preserving the string conversion end pointer.
+- Cover pushback and EOF on failed binary end seeks. Restore Python
+  3.6 compatibility in the MinGW 13 client check.
+
 - Preserve time32 status records for files dated beyond 2038. Mark
   individual dates above 2147483647 seconds with -1.
 - Recover a lost tracked binary input position before flushing read-ahead.

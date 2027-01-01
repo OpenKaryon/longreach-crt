@@ -1,5 +1,18 @@
 # Review dispositions for the compact layer
 
+## Review of 26fac1c
+
+See [verification](verification.md#follow-up-to-26fac1c) for the controls.
+This pass covers the first five findings.
+
+| # | Finding | Resolution |
+| --- | --- | --- |
+| 1 | Failed SEEK_END with pushback or EOF | System fseek also discarded the pushed byte and cleared EOF. Keep LR logical position rollback. Cover both states and document its limits. |
+| 2 | Unread pipe data | Confirmed. Use PeekNamedPipe for descriptor status. Compare all four layouts against the system on a partially read pipe. |
+| 3 | Incomplete decimal exponent | Confirmed a cursor difference. Consume the marker and optional sign in scan fields. Preserve _strtod_l and GNU hexadecimal support. |
+| 4 | Python 3.6 SDK check | Reproduced on MinGW 13. Use universal_newlines for the SDK library path query. Both XP routes already passed. |
+| 5 | Status of links | Confirmed for junctions on XP and Windows 7 and for symbolic links on Windows 7. Query the final entry directly even if its target is absent. No wildcard fallback. |
+
 ## Review of db7b864
 
 The [Server 2022 control](https://github.com/OpenKaryon/longreach-crt/actions/runs/53056754506)

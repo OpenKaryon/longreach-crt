@@ -49,7 +49,8 @@ digests on the remaining symbols. All profiles provide direct and
 imported getwc and putwc. MinGW 13 alone requires three additional
 status import slots. The additional_references entries pin added
 references by consuming object and symbol. additional_system_references
-also requires AreFileApisANSI, GetOEMCP and iswctype in the system import set.
+also requires AreFileApisANSI, GetOEMCP, PeekNamedPipe and iswctype in
+the system import set. Only descriptor.obj requires PeekNamedPipe.
 Each additional consumer of a symbol is checked separately. The internal
 lr_tell_locked definition belongs to seek.obj. It has no installed declaration.
 After these additions are accounted for, the original system imports
@@ -94,7 +95,13 @@ archives. The directory program also links one internal test object for
 Win32 error translation. It checks codes 53, 67 and 161 offline.
 The seek test uses the internal view to model a lost position counter
 with buffered input. This state injection requires source headers and
-does not add an installed API.
+does not add an installed API. Other failed end seeks exercise ungetc
+with a different byte and a stream at EOF. Check the indicator before
+the next read and verify the tracked position separately.
+The pipe test compares all four descriptor layouts with system _fstat64
+on three unread bytes, two remaining bytes, an empty pipe and a closed
+writer. The scan test checks %n with incomplete and bounded decimal
+exponents and independently verifies the _strtod_l end pointer.
 The C caller also compares the initial 256 byte classifications,
 mixed integer and floating-point scan destinations, and bounded numeric
 fields with inline and allocated storage. The checks cover system allocation pairs, locale input, calendar
@@ -165,9 +172,11 @@ lr-file-modes.dat with CREATE_NEW, and binary_large.exe creates
 lr-binary-large.dat with CREATE_NEW and requires sparse-file support.
 find_time.exe creates lr-ts-, lr-mode- and lr-cp- fixtures, including a Unicode
 file name, and requires a filesystem that preserves timestamps through
-2040. Run in a new empty
-directory on a volume where the system tmpfile can create its temporary
-file. The large-file test reopens the sparse seed without truncation.
+2040. It also creates a directory junction and compares narrow and wide
+status before and after removing its target. The target carries a distinct
+year-2000 timestamp. Use a fresh, empty directory on a local NTFS drive
+that supports junctions and permits the system tmpfile to create its
+temporary file. The large-file test reopens the sparse seed without truncation.
 Record any SKIP lines from native_locale.exe separately. Native Japanese
 LC_CTYPE and LC_MONETARY support can differ, as can acceptance of UTF-8
 by LC_ALL and LC_CTYPE. Unsupported categories do not count as coverage.
@@ -179,6 +188,9 @@ An unsupported native name must not silently select an LR C locale.
 Run this optional check once per profile with the corresponding target
 Clang driver. Supply an existing MinGW 5 XP or MinGW 13 Windows 7
 sysroot via the driver. Use a fresh kit from the same revision.
+To check the minimum interpreter, run each profile with Python 3.6.
+Include the MinGW 13 route because only that route queries the SDK
+archive path through subprocess.check_output.
 
     python3 -B tools/check_mingw.py /output --target xp-x86 \
         --driver /path/to/i686-w64-mingw32-clang

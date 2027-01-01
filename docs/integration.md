@@ -41,7 +41,10 @@ When a tracked binary input stream has pending data and its counter
 is lost, fflush recovers the logical cursor under the same limit before
 discarding read-ahead. An earlier read offset is no longer reliable.
 A failed descriptor seek attempts to restore the saved position.
-A second device failure can prevent recovery.
+A second device failure can prevent recovery. A failed SEEK_END after
+native buffer synchronization can clear EOF and discard a character
+returned by ungetc. Only the logical offset is restored on successful
+rollback. Preserve any required lookahead in the caller.
 Native formatting does not share the adapter's lock.
 Calls and address-taken uses of getwc and putwc must resolve to the
 same adapter as fgetwc and fputwc. Ordinary MinGW macro calls alone
@@ -129,6 +132,15 @@ or allocation failures are explicit errors. Callers must check the result.
 
 ## Input sets and calendar settings
 
+For decimal floating input the scanner consumes an exponent marker
+and optional sign even if no digits follow within the field. For example,
+scanning "1e+2" with "%3lf%n" assigns 1 and reports three input bytes.
+This matches the tested system sscanf. The end pointer from _strtod_l
+on "1e+" still points at e. LR also supports hexadecimal floating input
+for GNU clients, including x87 precision. An incomplete hexadecimal
+exponent leaves the cursor before p. The older system scanners tested
+here consume only the initial zero of "0x1p+2".
+
 The narrow _sscanf_l accepts reversed ranges such as [z-a]. For %l[
 the format set and input are decoded using the explicit character locale.
 The field width limits UTF-16 output units and %n counts input bytes.
@@ -205,6 +217,18 @@ converts the wide result and supplies the code page's default character
 for unrepresentable characters. This lets enumeration continue. The
 fixed byte buffer must still hold the converted name and terminator.
 A conversion failure or insufficient space is distinct from ENOENT.
+
+For pipes the four descriptor status layouts report bytes available
+to read at the handle via PeekNamedPipe. Data already buffered by FILE
+is outside that count. A failed query, including on a disconnected end,
+leaves the count at zero. The count can change before the next read.
+
+Path status opens the final entry with FILE_FLAG_OPEN_REPARSE_POINT.
+For a junction or symbolic link, the result describes the link itself
+even after the target disappears. Intermediate directories are resolved
+by Windows. An open descriptor still describes its underlying handle.
+Code that needs the target's length can open it and use _fstat64.
+No search by pattern is used to recover a missing path.
 
 For a missing file, a path status call reports ENOENT and the Windows
 lookup error in _doserrno. Windows ERROR_INVALID_NAME, including the

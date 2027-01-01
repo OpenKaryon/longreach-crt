@@ -1,5 +1,68 @@
 # Candidate verification
 
+## Follow-up to 26fac1c
+
+Linux LLVM 21.1.8 rebuilt a clean export of 0feebfe. The working build
+and clean export matched byte for byte across 63 core files, three
+optional wcsnlen packages and 30 functional executables. Compared with
+26fac1c the changed libraries are longreach-consumer.lib and
+os-kernel32.lib. The changed implementation objects are decimal.obj,
+number.obj, descriptor.obj and pathstat.obj. The only additional system
+reference is PeekNamedPipe from descriptor.obj. The external definitions,
+ABI tags, headers, link order and stack probes are unchanged.
+
+| Target | Objects | External definitions | libraries.json SHA-256 |
+| --- | ---: | ---: | --- |
+| xp-x86 | 58 | 349 | `cfd66d84d3fc797119f5cffed2f8ef7b01c0a85798842d4348a60f55477b7421` |
+| xp-x64 | 56 | 336 | `a411119aa533d85f3b41f9760959559de047edcca07fbd28be5ce124281ea748` |
+| win7-x64-mingw13 | 57 | 341 | `a0d70e57a1e209f4ee2a2697d6d5b98496f6a4d9e7ae1053b9a9418c544a6b42` |
+
+| System | Functional programs | SDK clients | Unavailable native selections |
+| --- | ---: | ---: | --- |
+| XP SP3 x86, build 2600 | 10/10 | 2/2 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| XP x64 SP2, build 3790 | 10/10 | 2/2 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| Windows 7 SP1 AMD64, build 7601 | 10/10 | 2/2 | UTF-8 LC_ALL |
+| Windows 11, all three profiles | 30/30 | 6/6 | UTF-8 LC_ALL on each profile |
+
+The executables copied back from each guest matched the input digests.
+Each returned zero and printed the expected output. Unavailable native
+locale selections are excluded from coverage. These are local results.
+They do not qualify a Qt rebuild or a GitHub Actions run.
+
+Separate probes compared 26fac1c and the revised code against system
+msvcrt.dll on the three target systems.
+
+- Read a from abcdef and push back X. After a negative SEEK_END beyond
+  the start, system fseek lost X and reported offset six. The LR tracked
+  stream lost X and restored offset zero, where it read a. A separate
+  failed seek at EOF cleared the indicator on both paths. LR keeps its
+  stronger position rollback without promising buffer restoration.
+- With three bytes in a pipe, after reading one, after draining it and
+  after closing the writer, the system returned sizes 3, 2, 0 and 0.
+  LR previously always returned zero. All four layouts now match.
+- Both scanners converted 1e+ to 1. LR now consumes three bytes instead
+  of one, including when a width of three cuts off the final digit of
+  1e+2. The complete input still converts to 100. GNU hexadecimal input
+  remains an extension. The system scanner stopped after the initial
+  zero in 0x1p+2 while LR consumed the full field and assigned 4.
+- The minimum Python 3.6.15 interpreter ran both XP SDK checks. The
+  MinGW 13 query raised TypeError for the text argument before the fix.
+  With universal_newlines, Python 3.6.15 and 3.11.2 produced identical
+  provider lists and identical C and C++ clients for all three profiles.
+- Directory junctions had a target timestamp of 2000-01-01 UTC. LR
+  previously returned that timestamp and then ENOENT on target removal.
+  Both path widths now retain the junction's own timestamp. A separate
+  Windows 7 symbolic link to a six-byte file now reports size zero and
+  stays queryable after target removal, matching the native controls.
+  The XP controls used junctions. The Windows 11 host did not grant
+  symbolic link creation. These results concern entry identity only.
+  Host-specific system CRT time zone adjustments can still differ.
+
+On Windows 11, linking the expanded tests against 26fac1c reproduced
+the decimal, pipe and junction failures on each ABI with exit codes 18,
+43 and 152 respectively. The failed-seek state test passed on both
+revisions.
+
 ## Follow-up to db7b864
 
 [0eb90c0](https://github.com/OpenKaryon/longreach-crt/commit/0eb90c0f83c5311f432f7fa9366ed94115a5b702)
