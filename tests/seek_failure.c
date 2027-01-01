@@ -30,6 +30,44 @@ OS int __cdecl fgetpos(void *, long long *);
 OS int __cdecl fsetpos(void *, const long long *);
 OS int __cdecl fputws(const lr_wchar_t *, void *);
 
+OS lr_wchar_t *__cdecl fgetws(lr_wchar_t *, int, void *);
+OS unsigned short __cdecl fgetwc(void *);
+OS int __cdecl native_error(void *);
+
+// Inject a lost counter immediately before each operation. A successful
+// seek in between would silently restore tracking and mask the defect.
+static int unknown_wide(void *file)
+{
+    if (lr_stream_use_binary_position(file)) return 60;
+    lr_stream *view = lr_stream_view(file);
+    if (!view) return 61;
+    lr_wchar_t units[4];
+    view->position = -1;
+    if (fputws(L"A\uffffB", file) < 0 || native_error(file) || fflush(file) ||
+        _ftelli64(file) != 6 || fseek(file, 0, 0) || fread(units, 2, 3, file) != 3 ||
+        units[0] != 'A' || units[1] != 0xffff || units[2] != 'B') return 62;
+
+    if (fseek(file, 0, 0) || fwrite(L"A\uffffBZ", 2, 4, file) != 4 ||
+        fseek(file, 0, 0)) return 63;
+    view->position = -1;
+    units[0] = units[1] = units[2] = units[3] = 1;
+    if (fgetws(units, 4, file) != units || units[0] != 'A' || units[1] != 0xffff ||
+        units[2] != 'B' || units[3] || feof(file) || native_error(file) ||
+        _ftelli64(file) != 6 || fflush(file) || _ftelli64(file) != 6 ||
+        fgetwc(file) != 'Z') return 64;
+
+    if (fseek(file, 2, 0)) return 65;
+    view->position = -1;
+    if (fgetwc(file) != 0xffff || feof(file) || native_error(file) ||
+        view->read_end != LR_UNKNOWN_READ_END || _ftelli64(file) != 4 ||
+        fflush(file) || _ftelli64(file) != 4 || fgetwc(file) != 'B' ||
+        fgetwc(file) != 'Z') return 66;
+    view->position = -1;
+    if (fgetwc(file) != 0xffff || !feof(file) || native_error(file) ||
+        fflush(file) || !feof(file)) return 67;
+    return 0;
+}
+
 static int recover(void *file)
 {
     if (lr_stream_use_binary_position(file)) return 31;
@@ -153,6 +191,13 @@ __declspec(noreturn) void __cdecl seek_failure_entry(void)
         adapted = recover(file);
         lr_stream_forget(file);
         if (native_close(file) && !adapted) adapted = 40;
+    }
+    if (!adapted) {
+        void *file = tmpfile();
+        if (!file) exit(68);
+        adapted = unknown_wide(file);
+        lr_stream_forget(file);
+        if (native_close(file) && !adapted) adapted = 69;
     }
     lr_thread_shutdown();
     lr_stdio_shutdown();

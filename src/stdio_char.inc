@@ -10,7 +10,7 @@ extern "C" __declspec(dllimport) long long __cdecl _lseeki64(int, long long, int
 static inline void finish_input(lr_stream *s, int wide)
 {
     s->read_end = -1;
-    if (!wide || s->position < 0)
+    if (!wide || s->position == LR_NATIVE_POSITION)
         return;
 
     /* A complete 0xffff unit also returns WEOF on Windows. The
@@ -19,6 +19,10 @@ static inline void finish_input(lr_stream *s, int wide)
         lr_stream_advance(s, 2, 1);
         return;
     }
+
+    // An unknown binary cursor gives no baseline for measuring a gap.
+    if (s->position < 0)
+        return;
 
     /* A binary wide read may consume one last byte without producing
        a unit. The native FILE owns the EOF and error indicators. Only
@@ -61,7 +65,7 @@ static Unit *line(Unit *out, int count, void *file)
     bool ok = true, drained = false;
     while (n < count - 1) {
         const int ch = Get(file);
-        if (ch == Failure && !(sizeof(Unit) == 2 && s->position >= 0 &&
+        if (ch == Failure && !(sizeof(Unit) == 2 && s->position != LR_NATIVE_POSITION &&
                                !lr_os_feof(file) && !lr_os_ferror(file))) {
             drained = true;
             ok = n && !lr_os_ferror(file);

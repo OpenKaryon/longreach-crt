@@ -26,7 +26,7 @@ static int write_unit(lr_stream *s, lr_wchar_t ch, unsigned short *value)
 {
     /* The return value of fputwc cannot distinguish a complete 0xffff
        unit from failure. Keep the byte count as a separate status. */
-    if (ch == 0xffff && s->position >= 0) {
+    if (ch == 0xffff && s->position != LR_NATIVE_POSITION) {
         *value = 0xffff;
         return lr_fwrite(&ch, 1, sizeof(ch), s) == sizeof(ch);
     }
