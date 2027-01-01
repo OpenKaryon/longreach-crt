@@ -224,8 +224,13 @@ and storage of 12 bytes on i686 or 16 bytes on AMD64.
 
 The optional C++23 codecvt and wofstream probe requires a matching
 external C++ runtime. Add --cxx-driver /path/to/target-clang++ and
---save-clients /clients. It produces codecvt.exe and codecvt.map beside
-the C and C++ joint clients. Native CP1251 must produce C0 for U+0410.
+--save-clients /clients. It produces codecvt.exe, codecvt.map, codecvt.trace and
+codecvt-inputs.json beside
+the C and C++ joint clients. Link through the copied kit response file.
+The LLD reproduction archive is read without extracting paths. Every
+input archive whose name belongs to the kit must match its recorded
+SHA256, including archives automatically added by the external driver.
+The saved JSON records those paths and hashes. Native CP1251 must produce C0 for U+0410.
 Available CP932 must produce 93 FA for U+65E5. Test codecvt::out and
 the complete file after wofstream::close, retain an explicit C handle
 and set LR ambient CTYPE to the opposite encoding. Require both the

@@ -1,5 +1,28 @@
 # Candidate verification
 
+## Follow-up review of 823469a
+
+Two independent static reviewers found no confirmed runtime blocker.
+Both identified the need to bind the optional C++ link to the supplied
+kit and extend the lifetime of the test FILE buffer. The corrected
+probe passes the copied link.rsp, verifies all kit-named archives from
+the LLD reproduction inputs against the manifest and saves the digests.
+The buffer now belongs to the caller until native_close on every path.
+It is not changed again after I/O begins.
+
+The C++ probe also repeats each conversion with native LC_CTYPE set to
+C while the facet uses Russian or Japanese. It checks native selection
+after codecvt::out and after close, LR ambient selection and explicit
+C classification. This distinguishes restoration from a coincidentally
+correct starting locale. The modified probes were rerun on Windows 11
+and the three guest profiles. Unavailable Japanese on XP remains a skip.
+
+Two additional static questions remain outside these six dispositions.
+A legacy series of failed-position assertions does not clear errno
+between every call. The new buffered-limit test clears errno separately.
+Empty-path _doserrno behavior requires an independent native comparison.
+Neither question establishes a new runtime defect in the current pass.
+
 ## Follow-up to c671671
 
 Linux LLVM 21.1.8 and Python 3.6.8 rebuilt a clean export of 35cc156

@@ -164,10 +164,9 @@ OS int __cdecl setvbuf(void *, char *, int, lr_size_t);
 OS int __cdecl fgetpos(void *, long long *);
 OS long long __cdecl _lseeki64(int, long long, int);
 
-static int buffered_limit(void *file)
+static int buffered_limit(void *file, char *buffer)
 {
-    char buffer[512];
-    if (setvbuf(file, buffer, 0, sizeof(buffer)) ||
+    if (setvbuf(file, buffer, 0, 512) ||
         _fseeki64(file, 2147483646LL, 0)) return 74;
     const char text[] = "ABCDE";
     if (lr_fwrite(text, 1, 5, lr_stream_view(file)) != 5 ||
@@ -181,7 +180,7 @@ static int buffered_limit(void *file)
     if (fgetpos(file, &cookie) != -1 || *_errno() != 34 || cookie != -19 ||
         _lseeki64(_fileno(file), 0, 1) != 2147483646LL) return 77;
     view->position = 2147483651LL;
-    if (_fseeki64(file, 0, 0) || setvbuf(file, 0, 4, 0)) return 78;
+    if (_fseeki64(file, 0, 0)) return 78;
     return 0;
 }
 
@@ -228,7 +227,8 @@ __declspec(noreturn) void __cdecl binary_large_entry(void)
     if (!CloseHandle(seed) || !sparse) { DeleteFileW(name); exit(21); }
     /* Reopen the empty sparse seed without retruncating it. */
     void *file = native_open("lr-binary-large.dat", "r+b");
-    int status = file && !lr_stream_use_binary_position(file) ? buffered_limit(file) : 22;
+    char buffer[512]; // Remains alive until native_close, including failure paths.
+    int status = file && !lr_stream_use_binary_position(file) ? buffered_limit(file, buffer) : 22;
     if (file) {
         lr_stream_forget(file);
         if (native_close(file) && !status) status = 79;

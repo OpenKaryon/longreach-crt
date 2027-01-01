@@ -3,6 +3,8 @@
 
 import argparse
 import json
+import hashlib
+import tarfile
 from pathlib import Path
 import re
 import shutil
@@ -172,9 +174,25 @@ def check(output, target, driver, save_clients=None, cxx_driver=None):
             subprocess.run([*command, "-c", ROOT / "tests/codecvt_client.cpp", "-o", "codecvt.obj"],
                            cwd=work, check=True)
             profile.check_objects(invoke, work, ["codecvt.obj"])
-            subprocess.run([cxx_driver, "codecvt.obj",
-                            "-Wl,--no-demangle,--Xlink=/map:codecvt.map", "-o", "codecvt.exe"],
-                           cwd=work, check=True)
+            trace = subprocess.check_output(
+                [cxx_driver, "codecvt.obj", "@link.rsp",
+                 "-Wl,--no-demangle,--Xlink=/verbose,--Xlink=/reproduce:codecvt-link.tar,--Xlink=/map:codecvt.map", "-o", "codecvt.exe"],
+                cwd=work, stderr=subprocess.STDOUT, universal_newlines=True)
+            (work / "codecvt.trace").write_text(trace)
+            expected_inputs = {Path(path).name: digest for path, digest in record["sha256"].items()
+                               if path.startswith("lib/") and path.endswith(".lib")}
+            checked_inputs = {}
+            with tarfile.open(work / "codecvt-link.tar") as archive:
+                for member in archive.getmembers():
+                    leaf = Path(member.name).name
+                    if member.isfile() and leaf in expected_inputs:
+                        digest = hashlib.sha256(archive.extractfile(member).read()).hexdigest()
+                        if digest != expected_inputs[leaf]:
+                            raise ValueError(("codecvt linked another kit", member.name, digest))
+                        checked_inputs[member.name] = digest
+            if {Path(path).name for path in checked_inputs} != set(expected_inputs):
+                raise ValueError("incomplete codecvt input archive proof")
+            (work / "codecvt-inputs.json").write_text(json.dumps(checked_inputs, sort_keys=True, indent=2))
             rows = [line.split() for line in (work / "codecvt.map").read_text().splitlines()]
             expected = {"__imp_" + prefix + "wcrtomb_s":
                         "longreach-compat-iat:h5_wcrtomb.obj"}
@@ -188,7 +206,7 @@ def check(output, target, driver, save_clients=None, cxx_driver=None):
             if not required <= imports <= allowed:
                 raise ValueError(("codecvt DLLs", imports))
             if save_clients:
-                for suffix in (".exe", ".map"):
+                for suffix in (".exe", ".map", ".trace", "-inputs.json"):
                     shutil.copyfile(work / ("codecvt" + suffix), dest / ("codecvt" + suffix))
             print(target, "C++23 codecvt linked with external standard library")
 
