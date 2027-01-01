@@ -16,7 +16,7 @@ struct lr_number {
     unsigned short sign_exponent;
 };
 
-enum lr_number_style { LR_STANDARD_NUMBER, LR_LEGACY_ATOF };
+enum lr_number_style { LR_STANDARD_NUMBER, LR_LEGACY_ATOF, LR_SCAN_NUMBER };
 
 /* The leading bit is explicit even for the binary32 and binary64 paths. */
 struct lr_number lr_parse_number(const void *src, int wide, lr_size_t *used,

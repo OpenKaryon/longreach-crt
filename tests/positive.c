@@ -59,6 +59,27 @@ static int conversions(lr_locale_t locale)
         single != 1.5f || normal != 2.25 || extended != 3.125L)
         return 14;
 
+    // Match the system decimal scanner's cursor, including bounded
+    // input. A complete exponent must still change the value.
+    char tail;
+    if (_sscanf_l("1e+", "%lf%n", locale, &normal, &used) != 1 ||
+        normal != 1 || used != 3 ||
+        _sscanf_l("1e", "%f%n", locale, &single, &used) != 1 ||
+        single != 1 || used != 2 ||
+        _sscanf_l("1E-x", "%Lf%n%c", locale, &extended, &used, &tail) != 2 ||
+        extended != 1 || used != 3 || tail != 'x' ||
+        _sscanf_l("1e+2", "%3lf%n%c", locale, &normal, &used, &tail) != 2 ||
+        normal != 1 || used != 3 || tail != '2' ||
+        _sscanf_l("1e+2", "%lf%n", locale, &normal, &used) != 1 ||
+        normal != 100 || used != 4)
+        return 18;
+    char *end;
+    const char *input = "1e+";
+    if (_strtod_l(input, &end, locale) != 1 || end != input + 1 ||
+        _sscanf_l("0x1p-", "%lf%n", locale, &normal, &used) != 1 ||
+        normal != 1 || used != 3)
+        return 19;
+
     /* One plus 2^-60 survives x87, but not a binary64 intermediate.
        Inspect only the payload, never the ABI-specific trailing padding. */
     static const unsigned char expected[10] = {8, 0, 0, 0, 0, 0, 0, 0x80, 0xff, 0x3f};

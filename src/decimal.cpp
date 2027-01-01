@@ -263,6 +263,11 @@ lr_number lr_parse_number(const void *text, int wide, lr_size_t *used,
             }
             scale += minus ? -exponent : exponent;
             p = q;
+        } else if (!hex && style == LR_SCAN_NUMBER) {
+            // MSVCRT scanf consumes a decimal exponent marker and its
+            // optional sign even at the field limit. Keep the mantissa.
+            // strtod instead leaves its end pointer before the marker.
+            p = q;
         }
     }
     *used = p;
