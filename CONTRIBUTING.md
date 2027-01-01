@@ -18,7 +18,9 @@ GitHub after authorization. Keep build outputs and private inputs out
 of Git. Never add the private stop-word list.
 
 The host-side Git audit tools are MIT-licensed copies from Longreach Qt.
-Install their hooks with python3 -B scripts/audit/git_hooks.py install .
+Installing the hooks requires Python 3.10 or newer. Use that interpreter
+for python3 -B scripts/audit/git_hooks.py install .
+The kit build and standard checks support Python 3.6 or newer.
 Preserve any existing workstation hooks and use their supported chaining
 mechanism. The tools look for a private .stopwords file in an ancestor
 directory or through OPENKARYON_STOPWORDS. If no list is available they
