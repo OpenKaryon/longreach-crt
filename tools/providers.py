@@ -36,6 +36,13 @@ def check_routes(rows, expected, prefix):
     for name, member in functions.items():
         if "__imp_" + prefix + name in expected:
             checks[prefix + name] = "longreach-consumer:" + member
+    for name in ("fread", "fwrite"):
+        direct = prefix + name
+        if direct in expected:
+            checks["__imp_" + direct] = expected[direct]
+    locale = "__imp_" + prefix + "localeconv"
+    if expected.get(locale) == "longreach-consumer:h5_lconv.obj":
+        checks[prefix + "localeconv"] = expected[locale]
     for name, provider in checks.items():
         actual = owner(rows, name)
         if actual != provider:
