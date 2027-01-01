@@ -92,7 +92,7 @@ def check_joint(work, driver, command, profile, prefix, providers, external):
     return runtime
 
 
-def check(output, target, driver, save_clients=None):
+def check(output, target, driver, save_clients=None, cxx_driver=None):
     spec = targets()[target]
     profile = ConsumerProfile(spec)
     kit = output / "h5-libs" / target
@@ -167,6 +167,31 @@ def check(output, target, driver, save_clients=None):
             for name in sorted(external):
                 print(target, lang, prefix + name, "MinGW" if p3 else "msvcrt.dll")
 
+        if cxx_driver:
+            command = [cxx_driver, "-std=c++23", "-fno-exceptions", *flags, "-Iinclude"]
+            subprocess.run([*command, "-c", ROOT / "tests/codecvt_client.cpp", "-o", "codecvt.obj"],
+                           cwd=work, check=True)
+            profile.check_objects(invoke, work, ["codecvt.obj"])
+            subprocess.run([cxx_driver, "codecvt.obj",
+                            "-Wl,--no-demangle,--Xlink=/map:codecvt.map", "-o", "codecvt.exe"],
+                           cwd=work, check=True)
+            rows = [line.split() for line in (work / "codecvt.map").read_text().splitlines()]
+            expected = {"__imp_" + prefix + "wcrtomb_s":
+                        "longreach-compat-iat:h5_wcrtomb.obj"}
+            check_routes(rows, expected, prefix)
+            raw = invoke(work, "llvm-readobj", "--coff-imports", "codecvt.exe")
+            imports = {s.lower() for s in re.findall(r"^  Name: (\S+)", raw, re.M)}
+            required = {"kernel32.dll", "msvcrt.dll"}
+            # The external C++ runtime can retain YY-Thunks diagnostics.
+            # These OS modules are client dependencies, outside the CRT kit.
+            allowed = required | ({"user32.dll", "psapi.dll"} if target.startswith("xp-") else set())
+            if not required <= imports <= allowed:
+                raise ValueError(("codecvt DLLs", imports))
+            if save_clients:
+                for suffix in (".exe", ".map"):
+                    shutil.copyfile(work / ("codecvt" + suffix), dest / ("codecvt" + suffix))
+            print(target, "C++23 codecvt linked with external standard library")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
@@ -174,5 +199,6 @@ if __name__ == "__main__":
     parser.add_argument("--target", choices=targets(), required=True)
     parser.add_argument("--driver", required=True, help="Absolute path to target Clang wrapper")
     parser.add_argument("--save-clients", type=Path, help="New output for joint EXEs and maps")
+    parser.add_argument("--cxx-driver", help="Optional matching C++ driver for codecvt and wofstream")
     args = parser.parse_args()
-    check(args.output.resolve(), args.target, args.driver, args.save_clients)
+    check(args.output.resolve(), args.target, args.driver, args.save_clients, args.cxx_driver)
