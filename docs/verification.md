@@ -1,5 +1,60 @@
 # Candidate verification
 
+## Follow-up to c671671
+
+Linux LLVM 21.1.8 and Python 3.6.8 rebuilt a clean export of 35cc156
+without a target SDK. The 63 core files, three optional wcsnlen packages
+and 30 functional programs matched the tested build. Relative to
+c671671, only seek.obj in longreach-consumer.lib changed. Public headers,
+definitions, system imports, link order, ABI and other library members
+are unchanged.
+
+| Target | Objects | External definitions | libraries.json SHA-256 |
+| --- | ---: | ---: | --- |
+| xp-x86 | 58 | 349 | 3f61032a6efed68a6beb2ec24d5166c7c082fb070d59a6fefc9deb80cb333b8c |
+| xp-x64 | 56 | 336 | fb3155dd41edc1beb487166c60055f4326d7f4629b70ebf01919d05690f24b51 |
+| win7-x64-mingw13 | 57 | 341 | c9264acf218854b611fa9bae48475bec664f531ee1235c05a1e6d2ce628cd31c |
+
+| System | Functional programs | External clients | Unavailable native selections |
+| --- | ---: | ---: | --- |
+| XP SP3 x86, build 2600 | 10/10 | 3/3 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| XP x64 SP2, build 3790 | 10/10 | 3/3 | Japanese LC_CTYPE and LC_MONETARY, UTF-8 LC_CTYPE |
+| Windows 7 SP1 AMD64, build 7601 | 10/10 | 3/3 | UTF-8 LC_ALL |
+| Windows 11, all three profiles | 30/30 | 9/9 | UTF-8 LC_ALL on each profile |
+
+The additional external client uses a C++ standard library to exercise
+codecvt::out and wofstream. CP1251 disk bytes matched C0 C0 after close.
+Available CP932 matched 93 FA 93 FA. The test retains an explicit C
+handle and an opposing LR ambient encoding, then verifies native and
+ambient selections. CP932 on XP is excluded from coverage.
+
+The map-check control replaced the owners of the fread and fwrite
+import slots on all profiles and the direct localeconv function on
+Win7. The baseline accepted all seven changes. The fixed checker
+rejects them. The real map providers remained correct.
+
+The enumeration control supplies valid records followed by EIO or a
+duplicate. The baseline accepts them. The strengthened check rejects
+both, while the actual large-file enumeration completes normally.
+Setting the file date to 2040 makes the baseline status expectation
+fail with code 54. Correct independent time32 projection passes.
+
+Five buffered output bytes at physical offset 2147483646 produce native
+ftell -2147483645. With a lost counter the baseline returns that value.
+The fixed path returns -1/ERANGE and leaves fgetpos output untouched.
+The functional regression checks both the cookie and physical offset.
+
+The Git hook installer is host-side. Python 3.6.8 fails on future
+annotations. Python 3.11.2 successfully installs the three hooks in a
+temporary repository in each consumer environment. This is separate
+from the target Windows ABI and from the kit build interpreter.
+
+All executed guest inputs were read back and matched by SHA256.
+The existing Windows output parser and installed-flag tests pass.
+The map-check regression passes on Python 3.6 and the host interpreter.
+These are local results. No GitHub security suites, Qt builds or
+release qualification were run in this pass.
+
 ## Follow-up to 751f371
 
 A clean export of 6e7dd9b built on Linux with Python 3.6.8 and LLVM

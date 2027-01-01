@@ -122,7 +122,12 @@ handle while switching native LC_CTYPE to Russian and back, checking
 the mask and both case conversions. The seek_failure test injects a lost
 binary counter after read-ahead and at 5 GiB plus 17 bytes. It checks
 position queries, cookie preservation and a wide line containing 0xffff
-after successful fseek and fsetpos. It also injects the lost counter
+after successful fseek and fsetpos. The large-file probe also places
+five output bytes into a 512-byte buffer at offset LONG_MAX - 1,
+loses the counter and requires -1/ERANGE without changing the cookie
+or descriptor position. It checks a file explicitly dated in 2040,
+projects time32 fields and rejects enumeration duplicates or a final
+errno other than ENOENT. It also injects the lost counter
 immediately before fputws, fgetws and fgetwc. Check the three UTF-16
 units, EOF and error indicators, the cursor across fflush and the next
 unread character. The last read at EOF must still report EOF.
@@ -130,7 +135,10 @@ unread character. The last read at EOF must still report EOF.
 Without an SDK, stdio_lines.exe checks getc, putc, fread and fwrite
 with real bytes and a position check after each call. tools/check.py
 inspects those four routes plus wcrtomb_s, localeconv and _iswctype_l
-in the stdio_lines, native_locale and wide_ctype link maps. It checks
+in the stdio_lines, native_locale and wide_ctype link maps. The block
+I/O slots are checked alongside their functions, as is the Win7
+localeconv adapter. tests/test_providers.py rejects changed, missing
+and duplicate entries. The check verifies
 both the LR import slots and their backing functions.
 
 The standalone owner header is compiled in C and C++. The scan probe
@@ -213,6 +221,19 @@ The check compiles C and C++ with actual host declarations, verifies
 the file and locale tags and links without default libraries. Require
 GNU x87 long double with 64 bits of precision, maximum exponent 16384
 and storage of 12 bytes on i686 or 16 bytes on AMD64.
+
+The optional C++23 codecvt and wofstream probe requires a matching
+external C++ runtime. Add --cxx-driver /path/to/target-clang++ and
+--save-clients /clients. It produces codecvt.exe and codecvt.map beside
+the C and C++ joint clients. Native CP1251 must produce C0 for U+0410.
+Available CP932 must produce 93 FA for U+65E5. Test codecvt::out and
+the complete file after wofstream::close, retain an explicit C handle
+and set LR ambient CTYPE to the opposite encoding. Require both the
+native selection and LR ambient selection to survive these operations.
+Record an unavailable Japanese selection as a skip. The client can
+retain USER32 and PSAPI diagnostics from its external XP runtime.
+Those OS imports are permitted for this client only. Its C++ runtime,
+SDK headers and startup never enter the CRT kit.
 
 Check 41 references per language and target. The original 34 cover search, plain
 stat/fstat, position and cookie calls, locale control and calendar calls.

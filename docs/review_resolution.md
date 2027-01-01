@@ -1,5 +1,21 @@
 # Review dispositions for the compact layer
 
+## Review of c671671
+
+See [verification](verification.md#follow-up-to-c671671) for the controls.
+
+| # | Finding | Resolution |
+| --- | --- | --- |
+| 1 | Incomplete map routes | Confirmed. Check imported block I/O slots and the Win7 localeconv function in addition to the existing providers. Reject missing, changed and duplicate entries. |
+| 2 | Enumeration completion | Confirmed a test gap with synthetic EIO and duplicate records. The actual enumeration passed. Require ENOENT and exactly one record of each expected size, with a matching large-file name. |
+| 3 | Future time32 expectations | Confirmed false failure 54 for a file dated in 2040. Project each time32 field independently. Repeat the status test on a real future-dated file. |
+| 4 | Git hook interpreter | Python 3.6 fails to import the hooks. Python 3.11 installs them. Document Python 3.10+ for the developer tool, keeping Python 3.6 for the kit build. |
+| 5 | C++ stream conversion | Added an optional external client. Verify codecvt output and disk bytes after wofstream close with opposing native and LR ambient encodings. Unavailable Japanese selections remain skips. |
+| 6 | Buffered LONG_MAX recovery | Confirmed a wrapped negative position while the physical cursor still fits. Normalize the failure to -1/ERANGE and preserve the caller cookie and descriptor position. |
+
+The only runtime implementation change in this pass is position recovery.
+The SDK and external C++ standard library remain test-client dependencies.
+
 ## Review of 751f371
 
 See [verification](verification.md#follow-up-to-751f371) for the controls.

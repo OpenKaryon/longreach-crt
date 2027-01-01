@@ -35,7 +35,10 @@ the logical position cannot be obtained, the seek fails before resetting
 the buffer. This includes fseek and fsetpos. A successful reposition
 restores the binary counter. When recovery exceeds this limit, ftell,
 _ftelli64 and fgetpos fail with ERANGE and fgetpos leaves its output
-untouched. This limit applies to recovery only. With a known position,
+untouched. The same refusal applies when buffered output crosses the
+signed-long limit while the descriptor offset still fits. Wrapped
+negative native ftell values are rejected as -1/ERANGE.
+This limit applies to recovery only. With a known position,
 fgetpos and _ftelli64 retain the full offset and ftell checks long range.
 When a tracked binary input stream has pending data and its counter
 is lost, fflush recovers the logical cursor under the same limit before

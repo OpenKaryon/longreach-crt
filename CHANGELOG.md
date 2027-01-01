@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Reject wrapped native ftell results during position recovery.
+- Validate both IAT and direct providers, large-file enumeration
+  completion and time32 projection for future timestamps.
+- Add an optional external codecvt and wofstream client. Clarify the
+  Python version required to install developer Git hooks.
+
 - Preserve 0xffff in binary wide lines and keep the next unread unit
   across input flush even when the tracked position has been lost.
 - Check narrow I/O and locale providers in the SDK-free link maps and
