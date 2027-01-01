@@ -3,6 +3,8 @@
 #include <longreach/files.h>
 #include <longreach/h5.h>
 #include <longreach/stream.h>
+#include "../include/longreach/stream.h"
+#include "../src/stream_private.h"
 #define OS __declspec(dllimport)
 OS __declspec(noreturn) void __cdecl exit(int);
 OS int __cdecl puts(const char *);
@@ -25,6 +27,8 @@ OS int __cdecl fflush(void *);
 OS void __cdecl _lock_file(void *);
 OS void __cdecl _unlock_file(void *);
 
+int __cdecl _wutime64(const lr_wchar_t *, const struct lr_utimbuf64 *);
+
 typedef __INTPTR_TYPE__ search_handle;
 search_handle __cdecl _findfirst32(const char *, struct lr_finddata32 *);
 int __cdecl _findnext32(search_handle, struct lr_finddata32 *);
@@ -35,6 +39,12 @@ int __cdecl _findclose(search_handle);
 
 static const lr_wchar_t name[] = L"lr-binary-large.dat";
 static const lr_wchar_t other[] = L"lr-binary-\u65e5\u672c.dat";
+
+static int equal_name(const char *a, const char *b)
+{
+    while (*a && *a == *b) { ++a; ++b; }
+    return *a == *b;
+}
 
 static int find_records(void)
 {
@@ -51,19 +61,35 @@ static int find_records(void)
     if (h == -1) return 33;
     unsigned seen = 0;
     do {
-        if (small.size == low) seen |= 1;
-        if (!small.size) seen |= 2;
+        unsigned bit = small.size == low ? 1U : !small.size ? 2U : 0U;
+        if (!bit || (seen & bit) || !small.name[0] ||
+            (bit == 1 && !equal_name(small.name, "lr-binary-large.dat")) ||
+            (bit == 2 && equal_name(small.name, "lr-binary-large.dat"))) {
+            _findclose(h);
+            return 69;
+        }
+        seen |= bit;
+        *_errno() = 0;
     } while (!_findnext32(h, &small));
-    if (_findclose(h) || seen != 3) return 34;
+    int ended = *_errno();
+    if (_findclose(h) || ended != 2 || seen != 3) return 34;
 
     h = _findfirst64("lr-binary-*.dat", &full);
     if (h == -1) return 35;
     seen = 0;
     do {
-        if (full.size == length) seen |= 1;
-        if (!full.size && full.name[0]) seen |= 2;
+        unsigned bit = full.size == length ? 1U : !full.size ? 2U : 0U;
+        if (!bit || (seen & bit) || !full.name[0] ||
+            (bit == 1 && !equal_name(full.name, "lr-binary-large.dat")) ||
+            (bit == 2 && equal_name(full.name, "lr-binary-large.dat"))) {
+            _findclose(h);
+            return 70;
+        }
+        seen |= bit;
+        *_errno() = 0;
     } while (!_findnext64(h, &full));
-    if (_findclose(h) || seen != 3) return 36;
+    ended = *_errno();
+    if (_findclose(h) || ended != 2 || seen != 3) return 36;
 
     h = _wfindfirst64(other, &wide);
     if (h == -1) return 37;
@@ -98,9 +124,10 @@ static int check_status(void *file, long long bytes)
         ref.st_mtime <= 0 || ref.st_ctime <= 0)
         return 50;
     /* Descriptor and path drive numbers may differ. Compare common fields. */
+#define DATE(r, field) ((r).field == (sizeof((r).field) == 4 && \
+                            ref.field > 2147483647LL ? -1 : ref.field))
 #define MATCH(r) ((r).st_size == bytes && (r).st_mode == ref.st_mode && \
-                  (r).st_atime == ref.st_atime && (r).st_mtime == ref.st_mtime && \
-                  (r).st_ctime == ref.st_ctime)
+                  DATE(r, st_atime) && DATE(r, st_mtime) && DATE(r, st_ctime))
 #define CHECK_STATUS(bits, code) do { \
     struct lr_stat##bits record; \
     if (_stat##bits("lr-binary-large.dat", &record) || !MATCH(record)) return code; \
@@ -129,6 +156,32 @@ static int check_status(void *file, long long bytes)
     }
 #undef CHECK_STATUS
 #undef MATCH
+#undef DATE
+    return 0;
+}
+
+OS int __cdecl setvbuf(void *, char *, int, lr_size_t);
+OS int __cdecl fgetpos(void *, long long *);
+OS long long __cdecl _lseeki64(int, long long, int);
+
+static int buffered_limit(void *file)
+{
+    char buffer[512];
+    if (setvbuf(file, buffer, 0, sizeof(buffer)) ||
+        _fseeki64(file, 2147483646LL, 0)) return 74;
+    const char text[] = "ABCDE";
+    if (lr_fwrite(text, 1, 5, lr_stream_view(file)) != 5 ||
+        _lseeki64(_fileno(file), 0, 1) != 2147483646LL) return 75;
+    lr_stream *view = lr_stream_view(file);
+    view->position = -1;
+    *_errno() = 0;
+    if (_ftelli64(file) != -1 || *_errno() != 34) return 76;
+    long long cookie = -19;
+    *_errno() = 0;
+    if (fgetpos(file, &cookie) != -1 || *_errno() != 34 || cookie != -19 ||
+        _lseeki64(_fileno(file), 0, 1) != 2147483646LL) return 77;
+    view->position = 2147483651LL;
+    if (_fseeki64(file, 0, 0) || setvbuf(file, 0, 4, 0)) return 78;
     return 0;
 }
 
@@ -175,10 +228,36 @@ __declspec(noreturn) void __cdecl binary_large_entry(void)
     if (!CloseHandle(seed) || !sparse) { DeleteFileW(name); exit(21); }
     /* Reopen the empty sparse seed without retruncating it. */
     void *file = native_open("lr-binary-large.dat", "r+b");
-    int status = file ? exercise(file) : 22;
+    int status = file && !lr_stream_use_binary_position(file) ? buffered_limit(file) : 22;
+    if (file) {
+        lr_stream_forget(file);
+        if (native_close(file) && !status) status = 79;
+        file = 0;
+    }
+    // Truncate the same sparse file without clearing its sparse attribute.
+    if (!status) {
+        void *reset = CreateFileW(name, 0xc0000000UL, 0, 0, 5, 0x80, 0);
+        if (reset == (void *)-1 || !CloseHandle(reset)) status = 80;
+    }
+    if (!status) {
+        file = native_open("lr-binary-large.dat", "r+b");
+        status = file ? exercise(file) : 22;
+    }
     if (file) {
         lr_stream_forget(file);
         if (native_close(file) && !status) status = 23;
+    }
+    if (!status) {
+        const struct lr_utimbuf64 future = {946684800, 2208988800LL};
+        struct lr_stat64 expected;
+        if (_wutime64(name, &future) || _stat64("lr-binary-large.dat", &expected) ||
+            expected.st_atime != future.actime || expected.st_mtime != future.modtime)
+            status = 71;
+        else {
+            void *dated = native_open("lr-binary-large.dat", "r+b");
+            status = dated ? check_status(dated, 5368709125LL) : 72;
+            if (dated && native_close(dated) && !status) status = 73;
+        }
     }
     if (!status) {
         void *second = CreateFileW(other, 0xc0000000UL, 0, 0, 1, 0x80, 0);
