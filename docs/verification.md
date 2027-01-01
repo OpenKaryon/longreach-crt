@@ -1,5 +1,27 @@
 # Candidate verification
 
+Each section records a specific source revision and check scope. Use the
+revision and package digests together when selecting a result. A recorded
+probe run qualifies the cases and operating systems listed in that section.
+
+## Contents
+
+- [Follow-up review of 823469a](#follow-up-review-of-823469a)
+- [Follow-up to c671671](#follow-up-to-c671671)
+- [Follow-up to 751f371](#follow-up-to-751f371)
+- [Follow-up to 26fac1c](#follow-up-to-26fac1c)
+- [Follow-up to db7b864](#follow-up-to-db7b864)
+- [Follow-up to 6cb1f1c](#follow-up-to-6cb1f1c)
+- [Follow-up to 64ffe3c](#follow-up-to-64ffe3c)
+- [Follow-up to cb5a891](#follow-up-to-cb5a891)
+- [Compatibility fixes following 2803907](#compatibility-fixes-following-2803907)
+- [Freestanding C++23 review follow-up through 2803907](#freestanding-c23-review-follow-up-through-2803907)
+- [Before the review fixes at ce716d2](#before-the-review-fixes-at-ce716d2)
+- [C11 epoch, implicit conversion and enumeration at ef587f5](#c11-epoch-implicit-conversion-and-enumeration-at-ef587f5)
+- [Native boundary correction at 93bb92d](#native-boundary-correction-at-93bb92d)
+- [Initial publication baseline](#initial-publication-baseline)
+- [Consumer entry points](#consumer-entry-points)
+
 ## Follow-up review of 823469a
 
 Two independent static reviewers found no confirmed runtime blocker.

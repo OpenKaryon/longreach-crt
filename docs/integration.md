@@ -1,5 +1,27 @@
 # Integrating the compatibility layer
 
+## Installed headers and package layout
+
+Use the include/ directory from one built or downloaded kit. The installed
+headers are base.h, calendar.h, errors.h, file_contract.h, files.h,
+gnu_abi.h, gnu_lconv.h, h5.h, lconv.h, locale.h, stream.h and types.h.
+Packaging copies the source compact_stream.h as the installed stream.h.
+The broader source stream.h and headers not listed above are outside
+this installed header contract. Their presence does not add packaged API.
+
+Each kit contains include/longreach/, lib/, libraries.json, link.rsp and
+LICENSE. The manifest records the installed files and library members.
+[tools/package.py](../tools/package.py) selects the implementation objects
+and headers. [tools/config.py](../tools/config.py) derives all three kit
+profiles from the base records in profiles.json and fixes link order.
+
+Use the kit include path for consumers and keep its archives together.
+The optional wcsnlen package has its own manifest and library.
+In a downloadable ZIP the optional provider is under wcsnlen/.
+See the [provider instructions](reproduction.md#optional-wide-length-provider).
+
+## Consumer setup
+
 Use one complete matching kit. Set _FILE_OFFSET_BITS=64 throughout.
 Define _USE_32BIT_TIME_T on i686 only. Define LR_P3_LCONV only for the
 152-byte layout. The latter preserves an existing caller ABI spelling.

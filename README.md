@@ -51,18 +51,68 @@ to the directory containing Clang, LLD and the LLVM COFF and archive tools.
     cd /project
     export LLVM_BIN=/opt/llvm-21/bin
     python3 -B tools/build.py --output /output
+    python3 -B tools/wcsnlen.py --output /output
+    python3 -B tools/verify.py /output --wcsnlen
+    python3 -B tools/check.py /output
 
-Select one profile with --target xp-x86, --target xp-x64 or
---target win7-x64-mingw13. The installed kits are under
+This sequence builds and verifies the kits, then links and inspects ten
+functional Windows EXEs per target. The optional wcsnlen provider is
+built separately because the full probe set uses it. Keep its archive
+separate when linking an application.
+
+The check step runs on Linux and produces EXEs under /output/positive/TARGET.
+Execute them on the matching Windows system using the
+[positive consumer checks](docs/reproduction.md#positive-consumer-checks).
+For exact package hashes, use the compiler and metadata settings in
+[reproduction](docs/reproduction.md#reproducing-accepted-packages).
+
+For a single-kit build, tools/build.py and tools/wcsnlen.py accept
+--target xp-x86, --target xp-x64 or --target win7-x64-mingw13.
+The complete verification and probe commands above expect all three
+profiles. The installed kits are under
 /output/h5-libs/TARGET. Each includes its manifest, response file and MIT
 notice. The historical output folder and metadata names are retained for
 existing Longreach Qt recipes. tools/h5_compact.py OUTPUT remains a
 compatible entry point.
 
-See [integration](docs/integration.md), [reproduction](docs/reproduction.md)
-and [development](CONTRIBUTING.md). The OS versions above are compatibility
-targets. Successful linking and matching libraries alone cannot qualify
-an arbitrary application or plugin on those systems.
+## Installed API
 
-The [candidate verification record](docs/verification.md) lists the accepted
-package digests, independent build comparison and positive host checks.
+Compile consumers against the generated kit's include/ directory.
+The source include/longreach/ directory also contains internal and
+historical declarations that are outside the installed API.
+Packaging installs twelve headers and takes the installed stream.h
+from the source compact_stream.h. Read the
+[installed header contract](docs/integration.md#installed-headers-and-package-layout)
+before selecting headers or mixing providers.
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| [src/](src/) | Freestanding C++23 implementation, private headers and shared implementation fragments |
+| [include/longreach/](include/longreach/) | Source headers, including the subset selected for installation |
+| [imports/](imports/) | Inputs used to generate system DLL import libraries |
+| [tools/](tools/) | Build, verification, inspection, optional consumer checks and packaging |
+| [tests/](tests/) | Functional probes, ABI and digest references, and GitHub-only security checks |
+| [scripts/audit/](scripts/audit/) | MIT-licensed host-side Git audit tools |
+| [docs/](docs/) | Integration contracts, reproduction instructions and verification history |
+| [profiles.json](profiles.json) | Base target records used by [tools/config.py](tools/config.py) to derive the three kit profiles |
+
+## Documentation
+
+- [Integration](docs/integration.md) covers installed headers, archive order,
+  ownership, locale boundaries and positioning limits.
+- [Reproduction](docs/reproduction.md) covers compiler settings, probes,
+  optional external clients, CI and downloadable ZIPs.
+- [Verification](docs/verification.md) records accepted digests and the scope
+  and results of each check.
+- [Review dispositions](docs/review_resolution.md) records findings and their resolution.
+- [Contributing](CONTRIBUTING.md) covers changes, licensing, commits and Git hooks.
+- [Security](SECURITY.md) covers sensitive reports and hosted checks.
+- [Changelog](CHANGELOG.md) records changes awaiting a release.
+- [Provenance](provenance.json) records incorporated files and their MIT notices.
+- [License](LICENSE) supplies the project's MIT terms.
+
+The OS versions above are compatibility targets. Successful linking and
+matching libraries alone cannot qualify an arbitrary application or plugin
+on those systems.
