@@ -19,6 +19,23 @@ OS lr_size_t __cdecl fwrite(const void *, lr_size_t, lr_size_t, void *);
 OS int __cdecl _fseeki64(void *, long long, int);
 OS long long __cdecl _ftelli64(void *);
 
+int __cdecl getc(void *);
+int __cdecl putc(int, void *);
+
+static int narrow(void)
+{
+    void *file = tmpfile();
+    if (!file || lr_stream_use_binary_position(file)) return 42;
+    char bytes[2];
+    int failed = putc('A', file) != 'A' || _ftelli64(file) != 1 ||
+                 fwrite("BC", 1, 2, file) != 2 || _ftelli64(file) != 3 ||
+                 _fseeki64(file, 0, 0) || getc(file) != 'A' || _ftelli64(file) != 1 ||
+                 fread(bytes, 1, 2, file) != 2 || _ftelli64(file) != 3 ||
+                 bytes[0] != 'B' || bytes[1] != 'C';
+    lr_stream_forget(file);
+    return native_close(file) || failed ? 43 : 0;
+}
+
 unsigned short __cdecl getwc(void *);
 unsigned short __cdecl putwc(lr_wchar_t, void *);
 static unsigned short (__cdecl *volatile read_one)(void *) = &getwc;
@@ -134,10 +151,13 @@ static int native_case(void)
 
 __declspec(noreturn) void __cdecl stdio_lines_entry(void)
 {
+    int bytes = narrow();
     int output = aliases();
     if (!output) output = output_case();
     int input = input_case();
     int native = native_case();
+    if (bytes)
+        puts("Longreach CRT narrow cursor failed");
     if (output)
         puts("Longreach CRT wide output failed");
     if (input)
@@ -146,7 +166,7 @@ __declspec(noreturn) void __cdecl stdio_lines_entry(void)
         puts("Longreach CRT native wide line comparison failed");
     lr_thread_shutdown();
     lr_stdio_shutdown();
-    if (!output && !input && !native && puts("Longreach CRT wide lines OK") < 0)
+    if (!bytes && !output && !input && !native && puts("Longreach CRT wide lines OK") < 0)
         exit(30);
-    exit(output ? output : input ? input : native);
+    exit(bytes ? bytes : output ? output : input ? input : native);
 }

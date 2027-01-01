@@ -12,6 +12,7 @@ import tempfile
 from abi import ConsumerProfile
 from compiler import ROOT, digest, invoke, installed_cflags, implementation_flags, symbols
 from config import targets
+from providers import check_routes, routes
 from inspect_coff import inspect
 
 
@@ -110,6 +111,9 @@ def build(output, name, spec, security=False):
                ROOT / "tests/wide_ctype.c", "-o", "wide_ctype_iat.obj")
         invoke(work, "lld-link", *common, "/entry:wide_ctype_entry", "/out:wide_ctype.exe",
                "/map:wide_ctype.map", "wide_ctype.obj", "wide_ctype_iat.obj", "frame.obj", "test-system.lib", "@link.rsp")
+        for probe, expected in routes(prefix, metadata["lconv_size"] == 152).items():
+            rows = [line.split() for line in (work / (probe + ".map")).read_text().splitlines()]
+            check_routes(rows, expected, prefix)
         allowed = {item["system_dll"]: {entry.split()[-1].split("@")[0] for entry in item["entries"]}
                    for item in metadata["imports"].values()}
         allowed["msvcrt.dll"].update({"exit", "puts", "tmpfile", "fclose", "fseek", "ftell", "fgetws", "fputws",
